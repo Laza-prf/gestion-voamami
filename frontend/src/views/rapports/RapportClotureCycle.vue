@@ -31,6 +31,7 @@
                 <article class="summary-card"><span>Séances</span><strong>{{ number(report.nombre_seances) }}</strong></article>
                 <article class="summary-card"><span>Membres actifs</span><strong>{{ number(report.nombre_membres) }}</strong></article>
                 <article class="summary-card"><span>Épargne totale</span><strong>{{ money(report.total_epargne) }}</strong></article>
+                <article class="summary-card"><span>Cotisations sociales</span><strong>{{ money(report.total_cotisations_sociales) }}</strong></article>
                 <article class="summary-card"><span>Crédits accordés</span><strong>{{ money(report.total_credits) }}</strong></article>
                 <article class="summary-card"><span>Remboursements</span><strong>{{ money(report.total_remboursements) }}</strong></article>
                 <article class="summary-card"><span>Intérêts encaissés</span><strong>{{ money(report.total_interets) }}</strong></article>

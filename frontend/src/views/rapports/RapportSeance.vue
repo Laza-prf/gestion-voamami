@@ -34,6 +34,7 @@
             <div class="summary-grid">
                 <article class="summary-card"><span>Présents</span><strong>{{ number(report.total_presents) }}</strong><small>{{ number(report.total_absents) }} absent(s), {{ number(report.total_excuses) }} excusé(s)</small></article>
                 <article class="summary-card"><span>Épargne collectée</span><strong>{{ money(report.total_epargne) }}</strong></article>
+                <article class="summary-card"><span>Cotisations sociales</span><strong>{{ money(report.total_cotisations_sociales) }}</strong></article>
                 <article class="summary-card"><span>Crédits accordés</span><strong>{{ money(report.total_credits) }}</strong></article>
                 <article class="summary-card"><span>Remboursements</span><strong>{{ money(report.total_remboursements) }}</strong></article>
                 <article class="summary-card"><span>Pénalités encaissées</span><strong>{{ money(report.total_penalites) }}</strong></article>

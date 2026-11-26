@@ -40,6 +40,52 @@
                         <span class="nav-icon" v-html="item.icon"></span>
                         <span class="nav-label">{{ item.label }}</span>
                     </router-link>
+                    <button
+                        v-if="auth.isAgentFid"
+                        type="button"
+                        class="nav-item nav-item-sub sync-nav-item"
+                        :disabled="!canSynchronize"
+                        :title="auth.offlineOnly && online
+                            ? 'Connectez-vous en ligne pour synchroniser.'
+                            : !online
+                                ? 'La synchronisation sera disponible au retour du réseau.'
+                                : pendingCount === 0
+                                    ? 'Aucune opération en attente.'
+                                    : ''"
+                        @click="requestSynchronization"
+                    >
+                        <span class="nav-icon" v-html="icons.synchronisation"></span>
+                        <span class="nav-label">
+                            {{ syncing ? "Synchronisation…" : "Synchronisation" }}
+                        </span>
+                        <span v-if="pendingCount" class="sync-count">{{ pendingCount }}</span>
+                    </button>
+                    <span v-if="auth.isAgentFid && queueError" class="sync-nav-error">
+                        {{ queueError }}
+                    </span>
+                    <button
+                        v-if="auth.isAgentFid"
+                        type="button"
+                        class="nav-item nav-item-sub sync-nav-item"
+                        :disabled="!online || !auth.token || auth.offlineOnly || preparing"
+                        :title="!online
+                            ? 'Connectez-vous à Internet pour préparer les données.'
+                            : auth.offlineOnly
+                                ? 'Reconnectez-vous au compte pour préparer les données.'
+                                : ''"
+                        @click="prepareOffline"
+                    >
+                        <span class="nav-icon" v-html="icons.synchronisation"></span>
+                        <span class="nav-label">
+                            {{ preparing ? "Préparation…" : "Préparer hors ligne" }}
+                        </span>
+                    </button>
+                    <span
+                        v-if="auth.isAgentFid && preparationMessage"
+                        :class="preparationFailed ? 'sync-nav-error' : 'sync-nav-message'"
+                    >
+                        {{ preparationMessage }}
+                    </span>
                 </div>
             </div>
 
@@ -72,9 +118,12 @@
 </template>
 
 <script setup>
-import { ref, computed, watch } from "vue";
+import { onBeforeUnmount, onMounted, ref, computed, watch } from "vue";
 import { useRoute } from "vue-router";
 import { useAuthStore } from "../../stores/auth.store.js";
+import { getOfflineOwnerId, offlineDb } from "../../offline/offline-db.js";
+import { prepareOfflineData } from "../../offline/offline-api.js";
+import api from "../../service/api.js";
 import logo from '../../assets/images/logoH.png';
 
 
@@ -85,8 +134,100 @@ defineProps({
 });
 const emit = defineEmits(["close"]);
 const opsOpen = ref(true);
+const online = ref(navigator.onLine);
+const pendingCount = ref(0);
+const syncing = ref(false);
+const queueError = ref("");
+const preparing = ref(false);
+const preparationMessage = ref("");
+const preparationFailed = ref(false);
 
 watch(() => route.fullPath, () => emit("close"));
+watch(() => [auth.token, auth.offlineOnly], refreshPendingCount);
+
+const canSynchronize = computed(() =>
+    online.value &&
+    Boolean(auth.token) &&
+    !auth.offlineOnly &&
+    pendingCount.value > 0 &&
+    !syncing.value
+);
+
+async function refreshPendingCount() {
+    try {
+        const ownerId = getOfflineOwnerId();
+        pendingCount.value = ownerId
+            ? await offlineDb.pendingOperations.where("ownerId").equals(ownerId).count()
+            : 0;
+        queueError.value = "";
+    } catch (error) {
+        queueError.value = error.message || "Impossible de lire la file hors ligne.";
+    }
+}
+
+function updateConnection() {
+    online.value = navigator.onLine;
+}
+
+function requestSynchronization() {
+    if (canSynchronize.value) {
+        window.dispatchEvent(new Event("voamami-request-sync"));
+    }
+}
+
+async function prepareOffline() {
+    if (!online.value || !auth.token || auth.offlineOnly || preparing.value) return;
+
+    preparing.value = true;
+    preparationMessage.value = "";
+    preparationFailed.value = false;
+    try {
+        const result = await prepareOfflineData(api);
+        if (result.failures.length) {
+            preparationFailed.value = true;
+            const firstFailure = result.failures[0];
+            preparationMessage.value =
+                `${result.cachedCount} chargement(s) réussi(s), ${result.failures.length} échec(s). ` +
+                `${firstFailure.label} : ${firstFailure.message}`;
+        } else {
+            preparationMessage.value =
+                `Données hors ligne prêtes : ${result.sessionCount} séance(s) ouverte(s), ` +
+                `${result.cachedCount} réponse(s) conservée(s) sur cette tablette et ce navigateur.`;
+        }
+    } catch (error) {
+        preparationFailed.value = true;
+        preparationMessage.value =
+            error.message || "Impossible de préparer les données hors ligne.";
+    } finally {
+        preparing.value = false;
+    }
+}
+
+function handleSyncStarted() {
+    syncing.value = true;
+}
+
+function handleSyncFinished() {
+    syncing.value = false;
+    refreshPendingCount();
+}
+
+onMounted(() => {
+    refreshPendingCount();
+    window.addEventListener("online", updateConnection);
+    window.addEventListener("offline", updateConnection);
+    window.addEventListener("voamami-offline-data-changed", refreshPendingCount);
+    window.addEventListener("voamami-sync-started", handleSyncStarted);
+    window.addEventListener("voamami-sync-finished", handleSyncFinished);
+});
+
+onBeforeUnmount(() => {
+    window.removeEventListener("online", updateConnection);
+    window.removeEventListener("offline", updateConnection);
+    window.removeEventListener("voamami-offline-data-changed", refreshPendingCount);
+    window.removeEventListener("voamami-sync-started", handleSyncStarted);
+    window.removeEventListener("voamami-sync-finished", handleSyncFinished);
+});
 
 function closeAfterNavigation(event) {
     if (event.target.closest("a")) emit("close");
@@ -120,6 +261,7 @@ const icons = {
     penalites: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>',
     caisse: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>',
     caisse_sociale: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 1v22"/><path d="M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/></svg>',
+    synchronisation: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 7v5h-5"/><path d="M4 17v-5h5"/><path d="M5.6 9a7 7 0 0 1 11.6-2L20 12"/><path d="M18.4 15a7 7 0 0 1-11.6 2L4 12"/></svg>',
     agr: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>',
     utilisateurs: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>',
     rapports: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>'
@@ -134,14 +276,14 @@ const sectionGeneral = [
 ].filter((item) => !item.roles || item.roles.includes(auth.user?.role));
 
 const sectionOperations = [
-    { label: "Assistant de séance", to: "/operations", icon: icons.assistant },
-    { label: "Présences", to: "/presences", icon: icons.presences },
-    { label: "Épargnes", to: "/epargnes", icon: icons.epargnes },
-    { label: "Crédits", to: "/credits", icon: icons.credits },
-    { label: "Remboursements", to: "/remboursements", icon: icons.remboursements },
-    { label: "Pénalités", to: "/penalites", icon: icons.penalites },
-    { label: "Caisse", to: "/caisse", icon: icons.caisse },
-    { label: "Caisse sociale", to: "/caisse-sociale", icon: icons.caisse_sociale }
+    { label: "Assistant de séance", to: "/operations" },
+    { label: "Présences", to: "/presences" },
+    { label: "Épargnes", to: "/epargnes" },
+    { label: "Crédits", to: "/credits" },
+    { label: "Remboursements", to: "/remboursements" },
+    { label: "Pénalités", to: "/penalites" },
+    { label: "Caisse", to: "/caisse" },
+    { label: "Caisse sociale", to: "/caisse-sociale" }
 ];
 
 const sectionAdmin = [
@@ -244,7 +386,7 @@ function isActive(path) {
     max-height: 0;
     transition: max-height 0.25s ease;
 }
-.nav-sub.open { max-height: 320px; }
+.nav-sub.open { max-height: 400px; }
 
 /* Items */
 .nav-item {
@@ -284,6 +426,40 @@ function isActive(path) {
 .nav-item-sub {
     padding-left: 1.4rem;
     font-size: 0.875rem;
+}
+.sync-nav-item {
+    width: 100%;
+    border: 0;
+    background: transparent;
+    text-align: left;
+    cursor: pointer;
+    font-family: inherit;
+}
+.sync-nav-item:disabled {
+    color: #94a3b8;
+    cursor: not-allowed;
+}
+.sync-nav-item:disabled .nav-icon {
+    color: #cbd5e1;
+}
+.sync-count {
+    margin-left: auto;
+    border-radius: 999px;
+    padding: 0.05rem 0.45rem;
+    background: #dbeafe;
+    color: #1d4ed8;
+    font-size: 0.75rem;
+    font-weight: 700;
+}
+.sync-nav-error {
+    padding: 0 0.75rem 0.4rem 1.4rem;
+    color: #b91c1c;
+    font-size: 0.75rem;
+}
+.sync-nav-message {
+    padding: 0 0.75rem 0.4rem 1.4rem;
+    color: #15803d;
+    font-size: 0.75rem;
 }
 .nav-item-sub.active::before {
     left: -0.6rem;

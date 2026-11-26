@@ -70,9 +70,11 @@
                 <router-link
                     v-if="submitted"
                     to="/login"
-                    class="secondary-button"
+                    class="back-link"
+                    aria-label="Retour à la connexion"
+                    title="Retour à la connexion"
                 >
-                    Retour à la connexion
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>
                 </router-link>
 
             </div>
@@ -217,8 +219,7 @@ h1 {
     box-shadow: 0 0 0 4px rgb(37 99 235 / 12%);
 }
 
-.submit-button,
-.secondary-button {
+.submit-button {
     display: inline-flex;
     min-height: 3rem;
     align-items: center;
@@ -245,13 +246,6 @@ h1 {
 .submit-button:disabled {
     cursor: not-allowed;
     opacity: 0.7;
-}
-
-.secondary-button {
-    width: 100%;
-    margin-top: 1rem;
-    border: 1px solid #cbd5e1;
-    color: #334155;
 }
 
 .message {

@@ -81,6 +81,7 @@ async function sync() {
     if (!online.value || !auth.token || auth.offlineOnly || syncing.value) return;
     syncing.value = true;
     lastError.value = "";
+    window.dispatchEvent(new Event("voamami-sync-started"));
     try {
         await syncPendingOperations(api);
     } catch (error) {
@@ -88,7 +89,12 @@ async function sync() {
     } finally {
         syncing.value = false;
         await refresh();
+        window.dispatchEvent(new Event("voamami-sync-finished"));
     }
+}
+
+function requestSync() {
+    sync();
 }
 
 function updateConnection() {
@@ -102,9 +108,11 @@ function updateQueue() {
 
 onMounted(() => {
     refresh();
+    if (online.value && auth.token && !auth.offlineOnly) sync();
     window.addEventListener("online", updateConnection);
     window.addEventListener("offline", updateConnection);
     window.addEventListener("voamami-offline-data-changed", updateQueue);
+    window.addEventListener("voamami-request-sync", requestSync);
 });
 
 watch(
@@ -119,6 +127,7 @@ onBeforeUnmount(() => {
     window.removeEventListener("online", updateConnection);
     window.removeEventListener("offline", updateConnection);
     window.removeEventListener("voamami-offline-data-changed", updateQueue);
+    window.removeEventListener("voamami-request-sync", requestSync);
 });
 </script>
 

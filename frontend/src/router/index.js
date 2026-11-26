@@ -46,6 +46,12 @@ const routes = [
         component: () => import("../views/auth/ChangerMotDePasse.vue"),
         meta: { requiresAuth: true }
       },
+      {
+        path: "changer-pin-hors-ligne",
+        name: "changer-pin-hors-ligne",
+        component: () => import("../views/auth/ChangerPinHorsLigne.vue"),
+        meta: { requiresAuth: true }
+      },
       { path: "voamami", name: "voamami", component: () => import("../views/voamami/VoamamiList.vue"), meta: { requiresAuth: true, roles: ["ADMINISTRATEUR"] } },
       { path: "voamami/nouveau", name: "voamami-nouveau", component: () => import("../views/voamami/VoamamiForm.vue"), meta: { requiresAuth: true, roles: ["ADMINISTRATEUR"] } },
       { path: "voamami/:id/modifier", name: "voamami-modifier", component: () => import("../views/voamami/VoamamiForm.vue"), meta: { requiresAuth: true, roles: ["ADMINISTRATEUR"] } },

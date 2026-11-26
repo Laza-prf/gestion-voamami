@@ -19,7 +19,7 @@
             </div>
 
             <label class="month-filter">
-                <span>Mois</span>
+               
                 <input
                     v-model="filters.month"
                     type="month"
@@ -359,7 +359,7 @@ async function loadSeances() {
             filters.voamamiId = assignedVoamamiId(voamamis.value);
         }
     } catch (e) {
-        error.value = e.response?.data?.message || "Impossible de charger les séances.";
+        error.value = e.response?.data?.message || e.message || "Impossible de charger les séances.";
     } finally {
         loading.value = false;
     }

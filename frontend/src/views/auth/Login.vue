@@ -1,46 +1,35 @@
 <template>
     <main class="auth-page">
-        <button
-            type="button"
-            class="theme-toggle"
-            :aria-label="isDark ? 'Activer le mode clair' : 'Activer le mode sombre'"
-            :title="isDark ? 'Mode clair' : 'Mode sombre'"
-            @click="toggleTheme"
-        >
-            <svg v-if="isDark" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-                <circle cx="12" cy="12" r="4" />
-                <path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42" />
-            </svg>
-            <svg v-else width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-                <path d="M20.9 13A9 9 0 0 1 11 3.1 9 9 0 1 0 20.9 13Z" />
-            </svg>
-            <span>{{ isDark ? "Mode clair" : "Mode sombre" }}</span>
-        </button>
+        <header class="auth-header">
+            <div class="header-actions">
+                <button
+                    type="button"
+                    class="theme-toggle"
+                    :aria-label="isDark ? 'Activer le mode clair' : 'Activer le mode sombre'"
+                    :title="isDark ? 'Mode clair' : 'Mode sombre'"
+                    @click="toggleTheme"
+                >
+                    <svg v-if="isDark" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                        <circle cx="12" cy="12" r="4" />
+                        <path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42" />
+                    </svg>
+                    <svg v-else width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                        <path d="M20.9 13A9 9 0 0 1 11 3.1 9 9 0 1 0 20.9 13Z" />
+                    </svg>
+                    <span>{{ isDark ? "Mode clair" : "Mode sombre" }}</span>
+                </button>
+            </div>
+        </header>
 
         <section class="auth-card" aria-labelledby="login-title">
-            <div class="auth-brand" aria-label="VOAMAMI">
-                <img class="brand-background" :src="fidLogo" alt="" aria-hidden="true" />
-
-                <div class="brand-message">
-                    <p class="brand-kicker">Gestion solidaire</p>
-                    <h2>Ensemble, faisons grandir nos communautés.</h2>
-                    <p>
-                        Un espace simple et sécurisé pour suivre l’épargne,
-                        les crédits et les activités de votre groupe.
-                    </p>
-                    <div class="brand-points" aria-label="Fonctionnalités">
-                        <span><i aria-hidden="true">✓</i> Suivi des opérations</span>
-                        <span><i aria-hidden="true">✓</i> Gestion des groupes</span>
-                    </div>
-                </div>
-
-                <p class="brand-footer">Votre gestion, en toute confiance.</p>
-            </div>
-
             <div class="auth-content">
+                <div class="card-brand">
+                    <span>E-VOAMAMI</span>
+                    <img :src="fidLogo" alt="Logo FID" />
+                </div>
                 <div class="auth-heading">
                     <p class="eyebrow">Connexion à votre espace</p>
-                    <h1 id="login-title">Bon retour parmi nous</h1>
+                    <h1 id="login-title">Bienvenue</h1>
                     <p>
                         Entrez vos identifiants pour continuer.
                     </p>
@@ -61,33 +50,49 @@
                     </div>
 
                     <div class="field">
-                        <div class="field-label-row">
-                            <label for="password">Mot de passe</label>
+                        <label for="password">Mot de passe</label>
+                        <div class="password-input-wrap">
+                            <input
+                                id="password"
+                                v-model="password"
+                                :type="showPassword ? 'text' : 'password'"
+                                autocomplete="current-password"
+                                placeholder="Entrez votre mot de passe"
+                                :disabled="loading"
+                                required
+                            />
                             <button
                                 type="button"
                                 class="password-toggle"
                                 :aria-label="showPassword ? 'Masquer le mot de passe' : 'Afficher le mot de passe'"
+                                :aria-pressed="showPassword"
+                                :disabled="loading"
                                 @click="showPassword = !showPassword"
                             >
-                                {{ showPassword ? "Masquer" : "Afficher" }}
+                                <svg v-if="showPassword" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z" />
+                                    <circle cx="12" cy="12" r="3" />
+                                    <path d="m3 3 18 18" />
+                                </svg>
+                                <svg v-else width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z" />
+                                    <circle cx="12" cy="12" r="3" />
+                                </svg>
                             </button>
                         </div>
-
-                        <input
-                            id="password"
-                            v-model="password"
-                            :type="showPassword ? 'text' : 'password'"
-                            autocomplete="current-password"
-                            placeholder="Entrez votre mot de passe"
-                            :disabled="loading"
-                            required
-                        />
                     </div>
 
                     <div v-if="error" class="error-message" role="alert">
                         <span class="error-icon">!</span>
                         <span>{{ error }}</span>
                     </div>
+                    <router-link
+                        v-if="offlineUnlockAvailable"
+                        to="/offline-unlock"
+                        class="offline-unlock-link"
+                    >
+                        Déverrouiller avec mon code PIN hors ligne
+                    </router-link>
                     <button
                         type="submit"
                         class="submit-button"
@@ -106,12 +111,12 @@
                 </form>
             </div>
         </section>
-        <p class="page-footer">© {{ new Date().getFullYear() }} VOAMAMI · Accès réservé aux utilisateurs autorisés</p>
+        <p class="page-footer">© {{ new Date().getFullYear() }} · Accès réservé aux utilisateurs autorisés</p>
     </main>
 </template>
 
 <script setup>
-import { ref } from "vue";
+import { onBeforeUnmount, onMounted, ref } from "vue";
 import { useRouter } from "vue-router";
 import { useAuthStore } from "../../stores/auth.store.js";
 import fidLogo from "../../assets/images/FID-1.png";
@@ -122,9 +127,33 @@ const error = ref("");
 const loading = ref(false);
 const showPassword = ref(false);
 const isDark = ref(document.documentElement.classList.contains("dark"));
+const offlineUnlockAvailable = ref(false);
 
 const router = useRouter();
 const auth = useAuthStore();
+
+function updateOfflineUnlockAvailability() {
+    offlineUnlockAvailable.value =
+        auth.offlineUnlockRequired &&
+        (!navigator.onLine || serverUnavailable.value);
+}
+
+const serverUnavailable = ref(false);
+
+function updateConnection() {
+    updateOfflineUnlockAvailability();
+}
+
+onMounted(() => {
+    updateOfflineUnlockAvailability();
+    window.addEventListener("online", updateConnection);
+    window.addEventListener("offline", updateConnection);
+});
+
+onBeforeUnmount(() => {
+    window.removeEventListener("online", updateConnection);
+    window.removeEventListener("offline", updateConnection);
+});
 
 function toggleTheme() {
     isDark.value = !isDark.value;
@@ -141,6 +170,8 @@ async function onLogin() {
     }
 
     loading.value = true;
+    serverUnavailable.value = false;
+    offlineUnlockAvailable.value = false;
 
     try {
         await auth.login(email.value, password.value);
@@ -148,9 +179,19 @@ async function onLogin() {
             auth.offlinePinSetupRequired ? "/offline-access" : "/"
         );
     } catch (e) {
-        error.value =
-            e.response?.data?.message ||
-            "Email ou mot de passe incorrect.";
+        if (!e.response || e.code === "ERR_NETWORK") {
+            serverUnavailable.value = true;
+            error.value =
+                "Impossible de joindre le serveur. Vérifiez votre connexion. " +
+                (auth.offlineUnlockRequired
+                    ? "Vous pouvez ouvrir votre espace avec le code PIN de cette tablette."
+                    : "La connexion hors ligne n’est pas configurée sur cette tablette.");
+            updateOfflineUnlockAvailability();
+        } else {
+            error.value =
+                e.response?.data?.message ||
+                "Email ou mot de passe incorrect.";
+        }
     } finally {
         loading.value = false;
     }
@@ -159,22 +200,32 @@ async function onLogin() {
 
 <style scoped>
 .auth-page {
-    position: relative;
     display: flex;
+    flex-direction: column;
     min-height: 100vh;
-    align-items: center;
-    justify-content: center;
-    padding: 5rem 1.5rem 3.5rem;
+    min-height: 100svh;
+    padding: 1.5rem clamp(1rem, 4vw, 3.5rem) 4rem;
     background:
         radial-gradient(circle at 10% 12%, rgb(219 234 254 / 0.8), transparent 32%),
         radial-gradient(circle at 90% 90%, rgb(224 231 255 / 0.7), transparent 35%),
         #f1f5f9;
 }
 
+.auth-header {
+    display: flex;
+    width: min(100%, 1120px);
+    align-items: center;
+    justify-content: flex-end;
+    gap: 1rem;
+    margin: 0 auto;
+}
+
+.header-actions {
+    display: flex;
+    align-items: center;
+}
+
 .theme-toggle {
-    position: absolute;
-    top: 1.25rem;
-    right: 1.5rem;
     display: inline-flex;
     min-height: 2.6rem;
     align-items: center;
@@ -204,10 +255,8 @@ async function onLogin() {
 }
 
 .auth-card {
-    width: min(100%, 1020px);
-    min-height: 610px;
-    display: grid;
-    grid-template-columns: 0.92fr 1.08fr;
+    width: min(100%, 480px);
+    margin: auto;
     overflow: hidden;
     border: 1px solid #e2e8f0;
     border-radius: 1.4rem;
@@ -215,113 +264,30 @@ async function onLogin() {
     box-shadow: 0 28px 80px rgb(15 23 42 / 0.14);
 }
 
-.auth-brand {
-    position: relative;
-    isolation: isolate;
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 2rem;
-    overflow: hidden;
-    padding: 2.5rem;
-    background: #f8fafc;
-    color: #0f172a;
-}
-
-.brand-background {
-    position: absolute;
-    z-index: -2;
-    inset: 0;
-    display: block;
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    object-position: center;
-}
-
-.auth-brand::before {
-    position: absolute;
-    z-index: -1;
-    inset: 0;
-    background:
-        linear-gradient(180deg, rgb(255 255 255 / 28%) 0%, rgb(255 255 255 / 42%) 42%, rgb(255 255 255 / 84%) 100%),
-        linear-gradient(90deg, rgb(255 255 255 / 18%), transparent 75%);
-    content: "";
-}
-
-.brand-message {
-    max-width: 24rem;
-    margin: auto 0;
-    text-shadow: 0 1px 10px rgb(255 255 255 / 80%);
-}
-
-.brand-kicker {
-    margin: 0 0 0.85rem;
-    color: #1d4ed8;
-    font-size: 0.75rem;
-    font-weight: 750;
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
-}
-
-.brand-message h2 {
-    max-width: 22rem;
-    margin: 0;
-    color: #0f172a;
-    font-size: clamp(2rem, 3.2vw, 2.7rem);
-    font-weight: 750;
-    letter-spacing: -0.045em;
-    line-height: 1.12;
-}
-
-.brand-message > p:not(.brand-kicker) {
-    max-width: 23rem;
-    margin: 1rem 0 0;
-    color: #334155;
-    font-size: 0.95rem;
-    line-height: 1.7;
-}
-
-.brand-points {
-    display: grid;
-    gap: 0.75rem;
-    margin-top: 1.75rem;
-    color: #1e293b;
-    font-size: 0.84rem;
-}
-
-.brand-points span {
-    display: flex;
-    align-items: center;
-    gap: 0.6rem;
-}
-
-.brand-points i {
-    display: grid;
-    width: 1.3rem;
-    height: 1.3rem;
-    place-items: center;
-    border-radius: 50%;
-    background: rgb(37 99 235 / 14%);
-    color: #1d4ed8;
-    font-size: 0.75rem;
-    font-style: normal;
-    font-weight: 800;
-}
-
-.brand-footer {
-    margin: 0;
-    color: #475569;
-    font-size: 0.75rem;
-    letter-spacing: 0.02em;
-}
-
 .auth-content {
     display: flex;
     flex-direction: column;
     justify-content: center;
     padding: 3rem clamp(2rem, 5vw, 4.5rem);
+}
+
+.card-brand {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-bottom: 2rem;
+    color: #0f172a;
+    font-size: 1.15rem;
+    font-weight: 800;
+    letter-spacing: 0.03em;
+}
+
+.card-brand img {
+    display: block;
+    width: 3.5rem;
+    height: 2.5rem;
+    object-fit: contain;
 }
 
 .auth-heading {
@@ -364,18 +330,10 @@ h1 {
     gap: 0.45rem;
 }
 
-.field label,
-.field-label-row label {
+.field label {
     color: #334155;
     font-size: 0.85rem;
     font-weight: 650;
-}
-
-.field-label-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 1rem;
 }
 
 .field input {
@@ -405,19 +363,43 @@ h1 {
     background: #f8fafc;
 }
 
+.password-input-wrap {
+    position: relative;
+}
+
+.password-input-wrap input {
+    padding-right: 3rem;
+}
+
 .password-toggle {
+    position: absolute;
+    top: 50%;
+    right: 0.75rem;
+    display: grid;
+    width: 2rem;
+    height: 2rem;
+    place-items: center;
+    transform: translateY(-50%);
     border: 0;
+    border-radius: 0.4rem;
     background: transparent;
     padding: 0;
-    color: #2563eb;
-    font-size: 0.78rem;
-    font-weight: 650;
+    color: #64748b;
     cursor: pointer;
 }
 
-.password-toggle:hover {
-    color: #1d4ed8;
-    text-decoration: underline;
+.password-toggle:hover:not(:disabled) {
+    color: #2563eb;
+}
+
+.password-toggle:focus-visible {
+    outline: 2px solid #2563eb;
+    outline-offset: 1px;
+}
+
+.password-toggle:disabled {
+    cursor: not-allowed;
+    opacity: 0.6;
 }
 
 .error-message {
@@ -447,7 +429,8 @@ h1 {
     font-weight: 800;
 }
 
-.forgot-password {
+.forgot-password,
+.offline-unlock-link {
     display: block;
     margin-top: 0.85rem;
     color: #2563eb;
@@ -457,7 +440,8 @@ h1 {
     text-decoration: none;
 }
 
-.forgot-password:hover {
+.forgot-password:hover,
+.offline-unlock-link:hover {
     color: #1d4ed8;
     text-decoration: underline;
 }
@@ -552,49 +536,12 @@ h1 {
     background: #151e2e;
 }
 
-:global(html.dark .auth-brand) {
-    background: #0f172a;
-    color: #fff;
-}
-
-:global(html.dark .auth-brand::before) {
-    background:
-        linear-gradient(180deg, rgb(8 15 35 / 28%) 0%, rgb(8 15 35 / 42%) 40%, rgb(8 15 35 / 72%) 100%),
-        linear-gradient(90deg, rgb(8 15 35 / 18%), transparent 70%);
-}
-
-:global(html.dark .brand-message) {
-    text-shadow: 0 2px 12px rgb(2 6 23 / 65%);
-}
-
-:global(html.dark .brand-kicker) {
-    color: #93c5fd;
-}
-
-:global(html.dark .brand-message h2) {
-    color: #fff;
-}
-
-:global(html.dark .brand-message > p:not(.brand-kicker)) {
-    color: #cbd5e1;
-}
-
-:global(html.dark .brand-points) {
-    color: #e2e8f0;
-}
-
-:global(html.dark .brand-points i) {
-    background: rgb(96 165 250 / 18%);
-    color: #93c5fd;
-}
-
-:global(html.dark .brand-footer) {
-    color: #94a3b8;
+:global(html.dark .card-brand) {
+    color: #e5eaf2;
 }
 
 :global(html.dark .auth-heading h1),
-:global(html.dark .field label),
-:global(html.dark .field-label-row label) {
+:global(html.dark .field label) {
     color: #e5eaf2;
 }
 
@@ -612,8 +559,20 @@ h1 {
     background: #1b2637;
 }
 
-:global(html.dark .password-toggle),
-:global(html.dark .forgot-password) {
+:global(html.dark .password-toggle) {
+    color: #94a3b8;
+}
+
+:global(html.dark .password-toggle:hover:not(:disabled)) {
+    color: #93c5fd;
+}
+
+:global(html.dark .password-toggle:focus-visible) {
+    outline-color: #93c5fd;
+}
+
+:global(html.dark .forgot-password),
+:global(html.dark .offline-unlock-link) {
     color: #93c5fd;
 }
 
@@ -623,44 +582,15 @@ h1 {
 
 @media (max-width: 720px) {
     .auth-page {
-        min-height: 100vh;
-        min-height: 100svh;
-        align-items: stretch;
-        padding: 0;
+        padding: 1rem 1rem 3.5rem;
     }
 
     .auth-card {
-        min-height: 100vh;
-        min-height: 100svh;
-        grid-template-columns: 1fr;
-        border: 0;
-        border-radius: 0;
-    }
-
-    .auth-brand {
-        min-height: 17rem;
-        gap: 1.5rem;
-        padding: 1.25rem 1.5rem 1.5rem;
-    }
-
-    .brand-message {
-        margin: auto 0 0;
-    }
-
-    .brand-message h2 {
-        max-width: 30rem;
-        font-size: clamp(1.45rem, 6vw, 2rem);
-    }
-
-    .brand-message > p:not(.brand-kicker),
-    .brand-points,
-    .brand-footer {
-        display: none;
+        margin: auto;
     }
 
     .auth-content {
-        justify-content: center;
-        padding: 2rem clamp(1.25rem, 7vw, 2.5rem) 4rem;
+        padding: 2rem clamp(1.25rem, 7vw, 2.5rem);
     }
 
     .auth-heading {
@@ -675,31 +605,6 @@ h1 {
     .field input {
         font-size: 16px;
         min-height: 2.9rem;
-    }
-
-    .theme-toggle {
-        z-index: 2;
-        top: 1rem;
-        right: 1rem;
-        min-height: 2.4rem;
-        border-color: rgb(203 213 225 / 85%);
-        background: rgb(255 255 255 / 86%);
-        color: #1e293b;
-        backdrop-filter: blur(8px);
-    }
-
-    .theme-toggle:hover {
-        background: #fff;
-    }
-
-    :global(html.dark .theme-toggle) {
-        border-color: rgb(255 255 255 / 25%);
-        background: rgb(15 23 42 / 55%);
-        color: #fff;
-    }
-
-    :global(html.dark .theme-toggle:hover) {
-        background: rgb(15 23 42 / 70%);
     }
 
     .page-footer {

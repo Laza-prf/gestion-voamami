@@ -15,11 +15,19 @@
                 v-if="seance && route.query.assistant === '1'"
                 :to="reviewReturnLink"
                 class="back-link"
+                aria-label="Retour à la vérification"
+                title="Retour à la vérification"
             >
-                Retour à la vérification
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>
             </router-link>
-            <router-link v-else-if="seance" to="/presences" class="back-link">
-                Retour à l'historique
+            <router-link
+                v-else-if="seance"
+                to="/presences"
+                class="back-link"
+                aria-label="Retour à l'historique"
+                title="Retour à l'historique"
+            >
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>
             </router-link>
         </header>
 
@@ -369,8 +377,10 @@ onMounted(load);
 .page-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; margin-bottom: 1.25rem; }
 .page-header h1 { margin: 0; color: #0f172a; font-size: 1.55rem; }
 .subtitle { margin: .35rem 0 0; color: #64748b; }
-.back-link, .button-link { color: #2563eb; font-weight: 600; text-decoration: none; }
-.back-link:hover, .button-link:hover { text-decoration: underline; }
+.back-link { display: inline-flex; width: 2.75rem; height: 2.75rem; align-items: center; justify-content: center; border: 1px solid #cbd5e1; border-radius: 7px; color: #2563eb; text-decoration: none; }
+.back-link:hover { background: #f1f5f9; }
+.button-link { color: #2563eb; font-weight: 600; text-decoration: none; }
+.button-link:hover { text-decoration: underline; }
 .state-card, .table-card { overflow: hidden; border: 1px solid #e2e8f0; border-radius: 12px; background: #fff; }
 .state-card { padding: 1.5rem; color: #64748b; }
 .state-error { color: #b91c1c; }

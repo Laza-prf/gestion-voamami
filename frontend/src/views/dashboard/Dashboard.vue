@@ -217,9 +217,7 @@
                             {{ index + 1 }}
                         </span>
 
-                        <div class="member-avatar">
-                            {{ member.nom.charAt(0).toUpperCase() }}
-                        </div>
+                      
 
                         <div class="member-info">
                             <strong>

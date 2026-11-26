@@ -129,6 +129,15 @@
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
                     Modifier le mot de passe
                 </router-link>
+                <router-link
+                    v-if="auth.user?.role !== 'ADMINISTRATEUR'"
+                    to="/changer-pin-hors-ligne"
+                    class="dropdown-item profile-action"
+                    @click="userOpen = false"
+                >
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4"/><path d="m10.85 12.15 7-7a2.12 2.12 0 0 1 3 3l-1 1-2-2"/><path d="m17 6 2 2"/></svg>
+                    Modifier le PIN hors ligne
+                </router-link>
                 <button class="dropdown-item profile-logout" @click="logout">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
                     Déconnexion
@@ -253,7 +262,8 @@ const titles = {
     agr: "AGR",
     utilisateurs: "Utilisateurs",
     rapports: "Rapports",
-    "changer-mot-de-passe": "Sécurité du compte"
+    "changer-mot-de-passe": "Sécurité du compte",
+    "changer-pin-hors-ligne": "Sécurité tablette"
 };
 const pageTitle = computed(() => {
     const key = route.path.split("/").filter(Boolean)[0] || "";

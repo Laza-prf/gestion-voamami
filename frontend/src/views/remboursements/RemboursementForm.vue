@@ -66,7 +66,7 @@
                                 <thead>
                                     <tr>
                                         <th>Membre</th>
-                                        <th>Crédit</th>
+                                       
                                         <th>Capital restant</th>
                                         <th>Intérêt restant</th>
                                         <th>Capital encaissé</th>
@@ -79,7 +79,7 @@
                                             N° {{ row.credit.numero_membre }} —
                                             {{ row.credit.membre_nom }} {{ row.credit.membre_prenom || "" }}
                                         </td>
-                                        <td>#{{ row.credit.id }}</td>
+                                        
                                         <td>{{ money(row.principalRemaining) }}</td>
                                         <td>{{ money(row.interestRemaining) }}</td>
                                         <td>
