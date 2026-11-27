@@ -1,4 +1,10 @@
 const PDFDocument = require("pdfkit");
+const path = require("path");
+
+const LOGO_PATH = path.resolve(
+    __dirname,
+    "../../../frontend/src/assets/images/logoH.png"
+);
 
 function cleanText(value) {
     return String(value ?? "—")
@@ -22,10 +28,70 @@ function formatDate(value) {
     return date.toLocaleDateString("fr-FR", { dateStyle: "long" });
 }
 
-function createDocument(res, filename, title, subtitle) {
+function pageWidth(doc) {
+    return doc.page.width - doc.page.margins.left - doc.page.margins.right;
+}
+
+function reportTitle(report, type) {
+    if (type === "seance") {
+        return `RAPPORT DE LA SÉANCE ${cleanText(report.numero_seance)} POUR ${cleanText(report.voamami_code)} — ${cleanText(report.voamami_nom)}`;
+    }
+    return `RAPPORT DE CLÔTURE DU CYCLE ${cleanText(report.numero_cycle)} POUR ${cleanText(report.voamami_code)} — ${cleanText(report.voamami_nom)}`;
+}
+
+function drawHeader(doc, report, type, sectionTitle = null) {
+    const left = doc.page.margins.left;
+    const width = pageWidth(doc);
+    const rightColumnWidth = 250;
+    const logoWidth = 165;
+    const meta = type === "seance"
+        ? [
+            `VOAMAMI : ${cleanText(report.voamami_code)} — ${cleanText(report.voamami_nom)}`,
+            `Cycle : ${cleanText(report.numero_cycle)}`,
+            `Séance : S${cleanText(report.numero_seance)}`,
+            `Date : ${formatDate(report.date_seance)}`
+        ]
+        : [
+            `VOAMAMI : ${cleanText(report.voamami_code)} — ${cleanText(report.voamami_nom)}`,
+            `Cycle : ${cleanText(report.numero_cycle)}`,
+            `Clôturé le : ${formatDate(report.date_cloture)}`
+        ];
+
+    doc.image(LOGO_PATH, left, 30, { width: logoWidth });
+    doc.font("Helvetica").fontSize(9).fillColor("black")
+        .text(meta.join("\n"), left + width - rightColumnWidth, 28, {
+            width: rightColumnWidth,
+            align: "right",
+            lineGap: 3
+        });
+    doc.font("Helvetica-Bold").fontSize(16).fillColor("black")
+        .text(reportTitle(report, type), left, 91, {
+            width,
+            align: "center",
+            lineBreak: false,
+            ellipsis: true
+        });
+
+    if (sectionTitle) {
+        doc.font("Helvetica-Bold").fontSize(12).fillColor("black")
+            .text(cleanText(sectionTitle), left, 121, {
+                width,
+                align: "center"
+            });
+    }
+
+    doc.strokeColor("#64748b")
+        .moveTo(left, 151)
+        .lineTo(left + width, 151)
+        .stroke();
+    doc.y = 165;
+}
+
+function createDocument(res, filename, title, report, type) {
     const doc = new PDFDocument({
         size: "A4",
-        margins: { top: 48, right: 42, bottom: 48, left: 42 },
+        layout: "landscape",
+        margins: { top: 165, right: 36, bottom: 42, left: 36 },
         bufferPages: true,
         info: { Title: title, Author: "VOAMAMI" }
     });
@@ -38,27 +104,19 @@ function createDocument(res, filename, title, subtitle) {
     res.setHeader("Cache-Control", "private, no-store");
     doc.pipe(res);
 
-    doc.fillColor("black")
-        .fontSize(10)
-        .font("Helvetica-Bold")
-        .text("VOAMAMI", { continued: true })
-        .fillColor("black")
-        .font("Helvetica")
-        .text("  |  Rapport de gestion");
-    doc.moveDown(0.7);
-    doc.fillColor("black").font("Helvetica-Bold").fontSize(20).text(title);
-    doc.moveDown(0.25);
-    doc.fillColor("black").font("Helvetica").fontSize(10).text(subtitle);
-    doc.moveDown(0.9);
-    doc.strokeColor("black").moveTo(42, doc.y).lineTo(553, doc.y).stroke();
-    doc.moveDown(1);
-
+    drawHeader(doc, report, type);
     return doc;
+}
+
+function startSectionPage(doc, report, type, title) {
+    doc.addPage();
+    drawHeader(doc, report, type, title);
 }
 
 function ensureSpace(doc, height = 72) {
     if (doc.y + height > doc.page.height - doc.page.margins.bottom) {
         doc.addPage();
+        doc.y = doc.page.margins.top;
     }
 }
 
@@ -73,6 +131,7 @@ function drawSection(doc, title) {
 }
 
 function drawSummary(doc, entries) {
+    const width = pageWidth(doc);
     doc.font("Helvetica").fontSize(9).fillColor("black").table({
         data: entries.map(([label, value]) => [
             {
@@ -83,8 +142,8 @@ function drawSummary(doc, entries) {
             },
             { text: cleanText(value), align: "right" }
         ]),
-        columnStyles: [{ width: 265 }, { width: 246 }],
-        maxWidth: 511,
+        columnStyles: [{ width: width * 0.52 }, { width: width * 0.48 }],
+        maxWidth: width,
         defaultStyle: {
             backgroundColor: "white",
             border: 0.5,
@@ -97,6 +156,7 @@ function drawSummary(doc, entries) {
 }
 
 function drawTable(doc, columns, rows) {
+    const availableWidth = pageWidth(doc);
     if (!rows?.length) {
         doc.fillColor("black").font("Helvetica").fontSize(9).text("Aucune opération enregistrée.");
         doc.moveDown(0.4);
@@ -115,12 +175,12 @@ function drawTable(doc, columns, rows) {
         return { text: cleanText(value) };
     }));
     const declaredWidth = columns.reduce((total, column) => total + column.width, 0);
-    const widthScale = 511 / declaredWidth;
+    const widthScale = availableWidth / declaredWidth;
 
     doc.font("Helvetica").fontSize(8).fillColor("black").table({
         data: [header, ...data],
         columnStyles: columns.map((column) => ({ width: column.width * widthScale })),
-        maxWidth: 511,
+        maxWidth: availableWidth,
         defaultStyle: {
             backgroundColor: "white",
             border: 0.5,
@@ -136,11 +196,16 @@ function addPageNumbers(doc) {
     const range = doc.bufferedPageRange();
     for (let index = range.start; index < range.start + range.count; index += 1) {
         doc.switchToPage(index);
-        const y = doc.page.height - 32;
-        doc.strokeColor("black").moveTo(42, y - 8).lineTo(553, y - 8).stroke();
+        const y = doc.page.height - 52;
+        const left = doc.page.margins.left;
+        const width = pageWidth(doc);
+        doc.strokeColor("#64748b")
+            .moveTo(left, y - 8)
+            .lineTo(left + width, y - 8)
+            .stroke();
         doc.fillColor("black").font("Helvetica").fontSize(8)
-            .text(`VOAMAMI — ${index + 1} / ${range.count}`, 42, y, {
-                width: 511,
+            .text(`VOAMAMI — ${index + 1} / ${range.count}`, left, y, {
+                width,
                 align: "right"
             });
     }
@@ -155,14 +220,16 @@ function generateSeancePdf(res, report) {
     const doc = createDocument(
         res,
         `rapport-seance-${report.seance_id}.pdf`,
-        `Rapport de la séance S${report.numero_seance}`,
-        `${cleanText(report.voamami_code)} — ${cleanText(report.voamami_nom)} | Cycle ${cleanText(report.numero_cycle)} | ${formatDate(report.date_seance)} | ${report.seance_statut === "CLOTUREE" ? "Clôturée" : "Ouverte"}`
+        reportTitle(report, "seance"),
+        report,
+        "seance"
     );
 
     drawSection(doc, "Résumé financier et présence");
     drawSummary(doc, [
         ["Présents / absents / excusés", `${report.total_presents || 0} / ${report.total_absents || 0} / ${report.total_excuses || 0}`],
         ["Épargne collectée", formatMoney(report.total_epargne)],
+        ["Cotisations sociales", formatMoney(report.total_cotisations_sociales)],
         ["Crédits accordés", formatMoney(report.total_credits)],
         ["Remboursements reçus", formatMoney(report.total_remboursements)],
         ["Pénalités encaissées", formatMoney(report.total_penalites)],
@@ -171,44 +238,56 @@ function generateSeancePdf(res, report) {
         ["Solde des mouvements", formatMoney(report.solde)]
     ]);
 
-    drawSection(doc, "Présences");
+    startSectionPage(doc, report, "seance", "Présences");
     drawTable(doc, [
         { key: "numero_membre", label: "N°", width: 40 },
-        { key: "nom", label: "Membre", width: 175, format: (_, row) => `${row.nom || ""} ${row.prenom || ""}` },
+        { key: "nom", label: "Membre", width: 230, format: (_, row) => `${row.nom || ""} ${row.prenom || ""}` },
         { key: "statut", label: "Statut", width: 85 },
-        { key: "observation", label: "Observation", width: 199 }
+        { key: "observation", label: "Observation", width: 350 }
     ], report.presences);
 
-    drawSection(doc, "Épargnes");
+    startSectionPage(doc, report, "seance", "Épargnes par membre");
     drawTable(doc, [
-        { key: "nom", label: "Membre", width: 220, format: (_, row) => `${row.nom || ""} ${row.prenom || ""}` },
-        { key: "nombre_parts", label: "Parts", width: 70 },
-        { key: "montant_total", label: "Montant", width: 209, format: formatMoney }
+        { key: "numero_membre", label: "N°", width: 50 },
+        { key: "nom", label: "Membre", width: 240, format: (_, row) => `${row.nom || ""} ${row.prenom || ""}` },
+        { key: "nombre_parts", label: "Parts", width: 90 },
+        { key: "montant_total", label: "Montant de l’opération", width: 180, format: formatMoney },
+        { key: "total_epargne_membre", label: "Total épargne du membre", width: 200, format: formatMoney }
     ], report.epargnes);
 
-    drawSection(doc, "Crédits");
+    startSectionPage(doc, report, "seance", "Cotisations sociales");
     drawTable(doc, [
-        { key: "nom", label: "Membre", width: 160, format: (_, row) => `${row.nom || ""} ${row.prenom || ""}` },
-        { key: "montant_capital", label: "Capital", width: 95, format: formatMoney },
-        { key: "montant_interet", label: "Intérêts", width: 90, format: formatMoney },
-        { key: "statut", label: "Statut", width: 154 }
+        { key: "numero_membre", label: "N°", width: 50 },
+        { key: "nom", label: "Membre", width: 230, format: (_, row) => `${row.nom || ""} ${row.prenom || ""}` },
+        { key: "mois_concerne", label: "Mois concerné", width: 120, format: (value) => formatDate(value) },
+        { key: "montant", label: "Montant", width: 140, format: formatMoney },
+        { key: "date_paiement", label: "Date de paiement", width: 150, format: formatDate },
+        { key: "observation", label: "Observation", width: 170 }
+    ], report.cotisations_sociales);
+
+    startSectionPage(doc, report, "seance", "Crédits");
+    drawTable(doc, [
+        { key: "nom", label: "Membre", width: 240, format: (_, row) => `${row.nom || ""} ${row.prenom || ""}` },
+        { key: "montant_capital", label: "Capital", width: 160, format: formatMoney },
+        { key: "montant_interet", label: "Intérêts", width: 160, format: formatMoney },
+        { key: "statut", label: "Statut", width: 180 }
     ], report.credits);
 
-    drawSection(doc, "Remboursements");
+    startSectionPage(doc, report, "seance", "Remboursements");
     drawTable(doc, [
-        { key: "nom", label: "Membre", width: 160, format: (_, row) => `${row.nom || ""} ${row.prenom || ""}` },
-        { key: "montant_principal", label: "Capital", width: 95, format: formatMoney },
-        { key: "montant_interet", label: "Intérêts", width: 90, format: formatMoney },
-        { key: "montant", label: "Total", width: 154, format: formatMoney }
+        { key: "nom", label: "Membre", width: 240, format: (_, row) => `${row.nom || ""} ${row.prenom || ""}` },
+        { key: "montant_principal", label: "Capital", width: 160, format: formatMoney },
+        { key: "montant_interet", label: "Intérêts", width: 160, format: formatMoney },
+        { key: "montant", label: "Total", width: 180, format: formatMoney }
     ], report.remboursements);
 
-    drawSection(doc, "Pénalités");
+    startSectionPage(doc, report, "seance", "Pénalités");
     drawTable(doc, [
-        { key: "nom", label: "Membre", width: 135, format: (_, row) => `${row.nom || ""} ${row.prenom || ""}` },
-        { key: "type_penalite", label: "Type", width: 85 },
-        { key: "montant", label: "Montant", width: 85, format: formatMoney },
-        { key: "statut", label: "Statut", width: 70 },
-        { key: "motif", label: "Motif", width: 126 }
+        { key: "nom", label: "Membre", width: 220, format: (_, row) => `${row.nom || ""} ${row.prenom || ""}` },
+        { key: "type_penalite", label: "Type", width: 140 },
+        { key: "montant", label: "Montant", width: 140, format: formatMoney },
+        { key: "statut", label: "Statut", width: 120 },
+        { key: "motif", label: "Motif", width: 250 }
     ], report.penalites);
 
     sendPdf(doc);
@@ -218,8 +297,9 @@ function generateCyclePdf(res, report) {
     const doc = createDocument(
         res,
         `rapport-cloture-cycle-${report.id}.pdf`,
-        `Rapport de clôture du cycle ${report.numero_cycle}`,
-        `${cleanText(report.voamami_code)} — ${cleanText(report.voamami_nom)} | Clôturé le ${formatDate(report.date_cloture)}`
+        reportTitle(report, "cycle"),
+        report,
+        "cycle"
     );
 
     drawSection(doc, "Synthèse du cycle");
@@ -228,6 +308,7 @@ function generateCyclePdf(res, report) {
         ["Nombre de séances", report.nombre_seances],
         ["Membres actifs", report.nombre_membres],
         ["Épargne totale", formatMoney(report.total_epargne)],
+        ["Cotisations sociales", formatMoney(report.total_cotisations_sociales)],
         ["Crédits accordés", formatMoney(report.total_credits)],
         ["Remboursements reçus", formatMoney(report.total_remboursements)],
         ["Intérêts encaissés", formatMoney(report.total_interets)],
@@ -235,14 +316,28 @@ function generateCyclePdf(res, report) {
         ["Solde de caisse", formatMoney(report.solde_caisse)]
     ]);
 
-    drawSection(doc, "Partage des bénéfices par membre");
+    startSectionPage(doc, report, "cycle", "Épargnes cumulées par membre");
     drawTable(doc, [
-        { key: "numero_membre", label: "N°", width: 40 },
-        { key: "nom", label: "Membre", width: 138, format: (_, row) => `${row.nom || ""} ${row.prenom || ""}` },
-        { key: "capital_membre", label: "Capital", width: 80, format: formatMoney },
-        { key: "part_interets", label: "Intérêts", width: 75, format: formatMoney },
-        { key: "part_penalites", label: "Pénalités", width: 75, format: formatMoney },
-        { key: "montant_total_partage", label: "Total partagé", width: 91, format: formatMoney }
+        { key: "numero_membre", label: "N°", width: 70 },
+        { key: "nom", label: "Membre", width: 360, format: (_, row) => `${row.nom || ""} ${row.prenom || ""}` },
+        { key: "montant_total", label: "Épargne totale du cycle", width: 270, format: formatMoney }
+    ], report.epargnes);
+
+    startSectionPage(doc, report, "cycle", "Cotisations sociales par membre");
+    drawTable(doc, [
+        { key: "numero_membre", label: "N°", width: 70 },
+        { key: "nom", label: "Membre", width: 360, format: (_, row) => `${row.nom || ""} ${row.prenom || ""}` },
+        { key: "montant_total", label: "Cotisations totales", width: 270, format: formatMoney }
+    ], report.cotisations_sociales);
+
+    startSectionPage(doc, report, "cycle", "Partage des bénéfices par membre");
+    drawTable(doc, [
+        { key: "numero_membre", label: "N°", width: 70 },
+        { key: "nom", label: "Membre", width: 250, format: (_, row) => `${row.nom || ""} ${row.prenom || ""}` },
+        { key: "capital_membre", label: "Capital", width: 110, format: formatMoney },
+        { key: "part_interets", label: "Intérêts", width: 110, format: formatMoney },
+        { key: "part_penalites", label: "Pénalités", width: 110, format: formatMoney },
+        { key: "montant_total_partage", label: "Total partagé", width: 150, format: formatMoney }
     ], report.partage);
 
     sendPdf(doc);

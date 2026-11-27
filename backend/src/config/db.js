@@ -12,8 +12,6 @@ if (process.env.DATABASE_URL) {
     dbConfig = {
         connectionString: process.env.DATABASE_URL,
 
-        // SSL obligatoire pour l'URL externe Render,
-        // même lorsque NODE_ENV=development en local.
         ssl: isRenderDatabase
             ? { rejectUnauthorized: false }
             : false,

@@ -88,6 +88,10 @@ async function getSeanceReportData(seanceId, user) {
             (SELECT COALESCE(SUM(e.montant_total), 0)
              FROM epargnes e WHERE e.seance_id = s.id) AS total_epargne,
 
+            (SELECT COALESCE(SUM(cs.montant), 0)
+             FROM cotisations_sociales cs
+             WHERE cs.seance_id = s.id) AS total_cotisations_sociales,
+
             (SELECT COALESCE(SUM(cr.montant_capital), 0)
              FROM credits cr WHERE cr.seance_id = s.id) AS total_credits,
 
@@ -127,7 +131,14 @@ async function getDetailedSeanceReport(seanceId, user) {
     const report = await getSeanceReportData(seanceId, user);
     if (!report) return null;
 
-    const [presences, epargnes, credits, remboursements, penalites] =
+    const [
+        presences,
+        epargnes,
+        credits,
+        remboursements,
+        penalites,
+        cotisationsSociales
+    ] =
         await Promise.all([
                 promisePool.query(
                     `SELECT p.statut, p.observation, m.numero_membre, m.nom, m.prenom
@@ -139,12 +150,21 @@ async function getDetailedSeanceReport(seanceId, user) {
                 ),
                 promisePool.query(
                     `SELECT e.nombre_parts, e.montant_part, e.montant_total,
+                            (
+                                SELECT COALESCE(SUM(previous_epargne.montant_total), 0)
+                                FROM epargnes previous_epargne
+                                INNER JOIN seances previous_seance
+                                    ON previous_seance.id = previous_epargne.seance_id
+                                WHERE previous_epargne.membre_id = e.membre_id
+                                  AND previous_seance.cycle_id = ?
+                                  AND previous_seance.numero_seance <= ?
+                            ) AS total_epargne_membre,
                             m.numero_membre, m.nom, m.prenom
                      FROM epargnes e
                      INNER JOIN membres m ON m.id = e.membre_id
                      WHERE e.seance_id = ?
                      ORDER BY m.numero_membre, e.id`,
-                    [seanceId]
+                    [report.cycle_id, report.numero_seance, seanceId]
                 ),
                 promisePool.query(
                     `SELECT cr.montant_capital, cr.montant_interet, cr.montant_total,
@@ -172,6 +192,15 @@ async function getDetailedSeanceReport(seanceId, user) {
                      WHERE pn.seance_id = ?
                      ORDER BY m.numero_membre, pn.id`,
                     [seanceId]
+                ),
+                promisePool.query(
+                    `SELECT cs.mois_concerne, cs.montant, cs.date_paiement,
+                            cs.observation, m.numero_membre, m.nom, m.prenom
+                     FROM cotisations_sociales cs
+                     INNER JOIN membres m ON m.id = cs.membre_id
+                     WHERE cs.seance_id = ?
+                     ORDER BY m.numero_membre, cs.mois_concerne, cs.id`,
+                    [seanceId]
                 )
             ]);
 
@@ -183,6 +212,7 @@ async function getDetailedSeanceReport(seanceId, user) {
     report.credits = credits[0];
     report.remboursements = remboursements[0];
     report.penalites = penalites[0];
+    report.cotisations_sociales = cotisationsSociales[0];
     return report;
 }
 
@@ -197,6 +227,11 @@ async function getCycleReportData(cycleId, user) {
                  WHERE m.voamami_id = c.voamami_id AND m.actif = 1) AS nombre_membres,
                 (SELECT COALESCE(SUM(e.montant_total), 0)
                  FROM epargnes e WHERE e.cycle_id = c.id) AS total_epargne,
+                (SELECT COALESCE(SUM(cs.montant), 0)
+                 FROM cotisations_sociales cs
+                 INNER JOIN seances social_seance
+                    ON social_seance.id = cs.seance_id
+                 WHERE social_seance.cycle_id = c.id) AS total_cotisations_sociales,
                 (SELECT COALESCE(SUM(cr.montant_capital), 0)
                  FROM credits cr WHERE cr.cycle_id = c.id) AS total_credits,
                 (SELECT COALESCE(SUM(r.montant), 0)
@@ -227,8 +262,35 @@ async function getCycleReportData(cycleId, user) {
     const [rows] = await promisePool.query(sql, params);
     if (!rows[0]) return null;
 
+    const [epargnes, cotisationsSociales] = await Promise.all([
+        promisePool.query(
+            `SELECT m.numero_membre, m.nom, m.prenom,
+                    SUM(e.montant_total) AS montant_total
+             FROM epargnes e
+             INNER JOIN membres m ON m.id = e.membre_id
+             WHERE e.cycle_id = ?
+             GROUP BY m.id, m.numero_membre, m.nom, m.prenom
+             ORDER BY m.numero_membre`,
+            [cycleId]
+        ),
+        promisePool.query(
+            `SELECT m.numero_membre, m.nom, m.prenom,
+                    SUM(cs.montant) AS montant_total
+             FROM cotisations_sociales cs
+             INNER JOIN membres m ON m.id = cs.membre_id
+             INNER JOIN seances social_seance
+                ON social_seance.id = cs.seance_id
+             WHERE social_seance.cycle_id = ?
+             GROUP BY m.id, m.numero_membre, m.nom, m.prenom
+             ORDER BY m.numero_membre`,
+            [cycleId]
+        )
+    ]);
+
     return {
         ...rows[0],
+        epargnes: epargnes[0],
+        cotisations_sociales: cotisationsSociales[0],
         partage: await PartageBenefices.findByCycle(cycleId)
     };
 }
