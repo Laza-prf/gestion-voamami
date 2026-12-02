@@ -47,4 +47,12 @@ router.post(
     controller.create
 );
 
+router.put(
+    "/:id",
+    authMiddleware,
+    roles,
+    agentVoamamiScope,
+    controller.update
+);
+
 module.exports = router;

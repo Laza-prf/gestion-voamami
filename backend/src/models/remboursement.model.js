@@ -184,6 +184,153 @@ class Remboursement {
         }
     }
 
+    static async update(id, data, user) {
+        const remboursementId = Number(id);
+        const principal = Number(data?.montant_principal);
+        const interest = Number(data?.montant_interet);
+        if (!Number.isInteger(remboursementId) || remboursementId <= 0) {
+            throw Object.assign(new Error("Identifiant de remboursement invalide."), { code: "CONTEXT_NOT_FOUND" });
+        }
+        if (
+            !Number.isFinite(principal) || !Number.isFinite(interest) ||
+            principal < 0 || interest < 0 || (principal === 0 && interest === 0)
+        ) {
+            throw Object.assign(new Error("Le remboursement doit comporter un montant positif et des montants valides."), { code: "INVALID_REPAYMENT" });
+        }
+
+        const connection = await promisePool.getConnection();
+        let transactionStarted = false;
+        try {
+            await connection.beginTransaction();
+            transactionStarted = true;
+            const [rows] = await connection.query(
+                `SELECT r.*, cr.montant_capital, cr.montant_interet AS credit_interet,
+                        cr.date_echeance, cy.statut AS cycle_statut,
+                        s.statut AS seance_statut, v.agent_responsable_id
+                 FROM remboursements r
+                 INNER JOIN credits cr ON cr.id = r.credit_id
+                 INNER JOIN cycles cy ON cy.id = r.cycle_id
+                 INNER JOIN seances s ON s.id = r.seance_id
+                 INNER JOIN voamami v ON v.id = cy.voamami_id
+                 WHERE r.id = ?
+                 FOR UPDATE OF r, cr, s, cy`,
+                [remboursementId]
+            );
+            const remboursement = rows[0];
+            if (!remboursement) {
+                throw Object.assign(new Error("Remboursement introuvable."), { code: "CONTEXT_NOT_FOUND" });
+            }
+            if (
+                user?.role === "AGENT_FID" &&
+                Number(remboursement.agent_responsable_id) !== Number(user.id)
+            ) {
+                throw Object.assign(new Error("Vous ne pouvez pas gérer les remboursements de ce VOAMAMI."), { code: "ACCESS_DENIED" });
+            }
+            if (remboursement.seance_statut !== "OUVERTE") {
+                throw Object.assign(new Error("La séance est déjà clôturée."), { code: "SEANCE_CLOSED" });
+            }
+            if (remboursement.cycle_statut !== "OUVERT") {
+                throw Object.assign(new Error("Le cycle doit être ouvert."), { code: "CYCLE_NOT_OPEN" });
+            }
+
+            const [sums] = await connection.query(
+                `SELECT COALESCE(SUM(montant_principal), 0) AS principal,
+                        COALESCE(SUM(montant_interet), 0) AS interet
+                 FROM remboursements WHERE credit_id = ? AND id <> ?`,
+                [remboursement.credit_id, remboursementId]
+            );
+            if (
+                Number(sums[0].principal) + principal > Number(remboursement.montant_capital) ||
+                Number(sums[0].interet) + interest > Number(remboursement.credit_interet)
+            ) {
+                throw Object.assign(
+                    new Error("Le remboursement dépasse le capital ou les intérêts restant à payer."),
+                    { code: "REPAYMENT_EXCEEDS_BALANCE" }
+                );
+            }
+
+            const observation = typeof data?.observation === "string"
+                ? data.observation.trim() || null
+                : null;
+            const total = principal + interest;
+            await connection.query(
+                `UPDATE remboursements
+                 SET montant_principal = ?, montant_interet = ?, montant = ?, observation = ?
+                 WHERE id = ?`,
+                [principal, interest, total, observation, remboursementId]
+            );
+
+            for (const [type, amount, description] of [
+                ["REMBOURSEMENT_CAPITAL", principal, "Retour du capital rembourse"],
+                ["REMBOURSEMENT_INTERET", interest, "Interet encaisse sur remboursement"]
+            ]) {
+                const [movements] = await connection.query(
+                    `SELECT id FROM mouvements_caisse
+                     WHERE remboursement_id = ? AND type_mouvement = ?
+                     FOR UPDATE`,
+                    [remboursementId, type]
+                );
+                if (movements.length > 1) {
+                    throw new Error("Les mouvements de caisse associés à ce remboursement sont incohérents.");
+                }
+                if (amount > 0) {
+                    if (movements.length) {
+                        await connection.query(
+                            `UPDATE mouvements_caisse
+                             SET montant = ?, date_mouvement = ?
+                             WHERE remboursement_id = ? AND type_mouvement = ?`,
+                            [amount, remboursement.date_remboursement, remboursementId, type]
+                        );
+                    } else {
+                        await connection.query(
+                            `INSERT INTO mouvements_caisse
+                             (cycle_id, seance_id, membre_id, type_mouvement, montant, sens,
+                              remboursement_id, description, date_mouvement)
+                             VALUES (?, ?, ?, ?, ?, 'ENTREE', ?, ?, ?)`,
+                            [
+                                remboursement.cycle_id, remboursement.seance_id,
+                                remboursement.membre_id, type, amount,
+                                remboursementId, description, remboursement.date_remboursement
+                            ]
+                        );
+                    }
+                } else {
+                    await connection.query(
+                        `DELETE FROM mouvements_caisse
+                         WHERE remboursement_id = ? AND type_mouvement = ?`,
+                        [remboursementId, type]
+                    );
+                }
+            }
+
+            const [updatedSums] = await connection.query(
+                `SELECT COALESCE(SUM(montant_principal), 0) AS principal,
+                        COALESCE(SUM(montant_interet), 0) AS interet
+                 FROM remboursements WHERE credit_id = ?`,
+                [remboursement.credit_id]
+            );
+            const fullyRepaid =
+                Number(updatedSums[0].principal) >= Number(remboursement.montant_capital) &&
+                Number(updatedSums[0].interet) >= Number(remboursement.credit_interet);
+            await connection.query(
+                `UPDATE credits SET statut = CASE
+                    WHEN ? THEN 'REMBOURSE'
+                    WHEN date_echeance < CURRENT_DATE THEN 'EN_RETARD'
+                    ELSE 'EN_COURS'
+                 END
+                 WHERE id = ?`,
+                [fullyRepaid, remboursement.credit_id]
+            );
+            await connection.commit();
+            transactionStarted = false;
+            return Remboursement.findById(remboursementId, connection, user);
+        } catch (error) {
+            if (transactionStarted) await connection.rollback();
+            throw error;
+        } finally {
+            connection.release();
+        }
+    }
 
     static async findAll(filters = {}) {
         let sql = `
@@ -210,8 +357,10 @@ class Remboursement {
                 m.prenom AS membre_prenom,
 
                 s.numero_seance,
+                s.statut AS seance_statut,
 
                 c.numero_cycle,
+                c.statut AS cycle_statut,
 
                 v.id AS voamami_id,
                 v.code AS voamami_code,

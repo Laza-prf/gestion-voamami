@@ -2,33 +2,25 @@ const Agr = require("../models/agr.model.js");
 
 exports.create = async (req, res, next) => {
     try {
-        const {
-
-            libelle,
-            description,
-            actif
-        } = req.body;
-
-
-     const id = await Agr.create({
-            id, libelle, description, actif
+        const agr = await Agr.create({
+            libelle: req.body.libelle.trim(),
+            description: req.body.description?.trim() || null,
+            actif: req.body.actif ?? 1
         });
 
-        res.status(201).json({
-            succes: true,
-            message: "AGR cree avec succes",
-            id
+        return res.status(201).json({
+            success: true,
+            message: "AGR créé avec succès.",
+            data: agr
         });
-
     } catch (error) {
-        next(error);
+        return next(error);
     }
 };
 
 exports.findAll = async (req, res, next) => {
     try {
         const agrs = await Agr.findAll();
-
         return res.json({
             success: true,
             data: agrs
@@ -46,9 +38,7 @@ exports.findAll = async (req, res, next) => {
 
 exports.findById = async (req, res, next) => {
     try {
-        const agr = await Agr.findById(
-            req.params.id
-        );
+        const agr = await Agr.findById(req.params.id);
 
         if (!agr) {
             return res.status(404).json({
@@ -77,12 +67,20 @@ exports.update = async (req, res, next) => {
             });
         }
 
-        await Agr.update(id, req.body);
+        await Agr.update(id, {
+            libelle: req.body.libelle.trim(),
+            description: req.body.description?.trim() || null,
+            actif: req.body.actif ?? 1
+        });
 
         const updated = await Agr.findById(id);
-        res.json({ success: true, message: "Agr mise a jour", data: updated });
+        return res.json({
+            success: true,
+            message: "AGR mis à jour avec succès.",
+            data: updated
+        });
     } catch (error) {
-        mext(error);
+        return next(error);
     }
 };
 
@@ -98,13 +96,12 @@ exports.delete = async (req, res, next) => {
         }
 
         await Agr.delete(id);
-        res.json({ success: true, message: "AGR supprime"});
+        return res.json({ success: true, message: "AGR supprimé avec succès." });
     } catch (error) {
-        next(error);
+        return next(error);
     }
 
 };
-
 
 
 

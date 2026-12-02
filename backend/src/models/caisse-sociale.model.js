@@ -283,11 +283,14 @@ class CaisseSociale {
                 m.numero_membre,
                 m.nom,
                 m.prenom,
+                s.statut AS seance_statut,
                 v.code AS voamami_code,
                 v.nom AS voamami_nom
             FROM cotisations_sociales c
             INNER JOIN membres m
                 ON m.id = c.membre_id
+            INNER JOIN seances s
+                ON s.id = c.seance_id
             INNER JOIN voamami v
                 ON v.id = c.voamami_id
             WHERE c.seance_id = ?
@@ -503,6 +506,95 @@ class CaisseSociale {
                 );
             }
 
+            throw error;
+        } finally {
+            client.release();
+        }
+    }
+
+    static async updateCotisationForSeance(
+        seanceId,
+        cotisationId,
+        data,
+        user
+    ) {
+        const sessionId = positiveId(seanceId, "Identifiant séance");
+        const id = positiveId(cotisationId, "Identifiant cotisation");
+        const membreId = positiveId(data?.membre_id, "Identifiant membre");
+        const moisConcerne = String(data?.mois_concerne || "").trim();
+        const amount = Number(data?.montant);
+        const observation = optionalText(data?.observation);
+
+        if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(moisConcerne)) {
+            throw new Error("Le mois concerné doit être au format AAAA-MM.");
+        }
+        if (!Number.isInteger(amount) || amount <= 0) {
+            throw new Error("Le montant doit être un entier supérieur à zéro.");
+        }
+
+        const client = await promisePool.connect();
+        try {
+            await client.query("BEGIN");
+
+            const seance = firstRow(await client.query(
+                `SELECT s.id, s.statut AS seance_statut, c.voamami_id,
+                        v.agent_responsable_id
+                 FROM seances s
+                 INNER JOIN cycles c ON c.id = s.cycle_id
+                 INNER JOIN voamami v ON v.id = c.voamami_id
+                 WHERE s.id = ?
+                 FOR UPDATE`,
+                [sessionId]
+            ));
+            if (!seance) throw new Error("Séance introuvable.");
+            if (seance.seance_statut !== "OUVERTE") {
+                throw new Error("La séance doit être ouverte pour modifier cette cotisation.");
+            }
+            if (
+                isAgent(user) &&
+                Number(seance.agent_responsable_id) !== Number(user.id)
+            ) {
+                throw new Error("Cette séance ne correspond pas à un VOAMAMI affecté.");
+            }
+
+            const cotisation = firstRow(await client.query(
+                `SELECT id FROM cotisations_sociales
+                 WHERE id = ? AND seance_id = ?
+                 FOR UPDATE`,
+                [id, sessionId]
+            ));
+            if (!cotisation) throw new Error("Cotisation introuvable pour cette séance.");
+
+            const membre = firstRow(await client.query(
+                `SELECT id, voamami_id, actif FROM membres WHERE id = ? FOR UPDATE`,
+                [membreId]
+            ));
+            if (!membre) throw new Error("Membre introuvable.");
+            if (!(membre.actif === true || membre.actif === 1 || membre.actif === "1")) {
+                throw new Error("Le membre doit être actif.");
+            }
+            if (Number(membre.voamami_id) !== Number(seance.voamami_id)) {
+                throw new Error("Le membre n’appartient pas au VOAMAMI de la séance.");
+            }
+
+            const updated = firstRow(await client.query(
+                `UPDATE cotisations_sociales
+                 SET membre_id = ?, mois_concerne = to_date(?, 'YYYY-MM'),
+                     montant = ?, observation = ?
+                 WHERE id = ? AND seance_id = ?
+                 RETURNING *`,
+                [membreId, moisConcerne, amount, observation, id, sessionId]
+            ));
+            if (!updated) throw new Error("La cotisation n’a pas été modifiée.");
+
+            await client.query("COMMIT");
+            return updated;
+        } catch (error) {
+            try {
+                await client.query("ROLLBACK");
+            } catch (rollbackError) {
+                console.error("Erreur rollback modification cotisation :", rollbackError);
+            }
             throw error;
         } finally {
             client.release();

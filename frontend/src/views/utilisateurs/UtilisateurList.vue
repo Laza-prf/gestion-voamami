@@ -92,11 +92,7 @@
                         <td class="td-bold">{{ u.nom }}</td>
                         <td>{{ u.prenom }}</td>
                         <td class="td-email">{{ u.email }}</td>
-                        <td>
-                            <span :class="['role-badge', 'role-' + (u.role || '').toLowerCase().replace(/_/g, '-')]">
-                                {{ formatRole(u.role) }}
-                            </span>
-                        </td>
+                        <td>{{ formatRole(u.role) }}</td>
                         <td>
                             <span :class="['badge', 'badge-' + (u.actif ? 'actif' : 'inactif')]">
                                 <span class="badge-dot"></span>
@@ -489,21 +485,10 @@ onMounted(chargerUtilisateurs);
 /* ===== Helpers ===== */
 .td-bold { font-weight: 600; }
 .td-email {
-    font-family: 'JetBrains Mono', 'Fira Code', monospace;
-    font-size: 0.8rem;
-    color: #475569;
+    font-family: inherit;
+    font-size: inherit;
+    color: inherit;
 }
-
-/* ===== Role badge ===== */
-.role-badge {
-    display: inline-block;
-    padding: 0.2rem 0.55rem;
-    border-radius: 6px;
-    font-size: 0.75rem;
-    font-weight: 600;
-}
-.role-administrateur { background: #ede9fe; color: #5b21b6; }
-.role-agent-fid { background: #e0f2fe; color: #075985; }
 
 /* ===== Status badges ===== */
 .badge {

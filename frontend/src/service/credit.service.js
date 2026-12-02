@@ -9,5 +9,8 @@ export default {
     },
     create(data) {
         return api.post("/credits", data);
+    },
+    update(id, data) {
+        return api.put(`/credits/${id}`, data);
     }
 };

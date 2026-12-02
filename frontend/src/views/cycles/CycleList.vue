@@ -121,13 +121,16 @@
                                     :aria-label="`Clôturer le cycle ${cycle.numero_cycle}`"
                                     @click="closeCycle(cycle)"
                                 >
+                                    <svg v-if="closingCycleId !== cycle.id" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M16 3h3a2 2 0 0 1 2 2v3"/><path d="M21 16v3a2 2 0 0 1-2 2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="m9 12 2 2 4-4"/></svg>
                                     {{ closingCycleId === cycle.id ? "…" : "Clôturer" }}
                                 </button>
                                 <router-link
                                     v-if="cycle.statut === 'CLOTURE'"
                                     :to="{ name: 'rapport-cycle', params: { cycleId: cycle.id } }"
                                     class="icon-btn icon-btn-report"
+                                    :aria-label="`Consulter le rapport du cycle ${cycle.numero_cycle}`"
                                 >
+                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8"/><path d="M8 17h8"/></svg>
                                     Rapport
                                 </router-link>
                                 <button
@@ -532,10 +535,11 @@ onMounted(load);
 .badge-cloture { background: #e2e8f0; color: #475569; }
 
 /* ===== Actions ===== */
-.col-actions { width: 90px; text-align: right; }
+.col-actions { width: 190px; text-align: right; white-space: nowrap; }
 .actions {
     display: inline-flex;
-    gap: 0.35rem;
+    align-items: center;
+    gap: 0.5rem;
     justify-content: flex-end;
 }
 .icon-btn {
@@ -549,6 +553,38 @@ onMounted(load);
     cursor: pointer;
     text-decoration: none;
     transition: all 0.15s;
+}
+.icon-btn-close,
+.icon-btn-report {
+    width: auto;
+    min-width: 32px;
+    padding: 0 0.65rem;
+    gap: 0.4rem;
+    font-size: 0.75rem;
+    font-weight: 600;
+    white-space: nowrap;
+}
+.icon-btn-close {
+    color: #b45309;
+    background: #fffbeb;
+    border-color: #fde68a;
+}
+.icon-btn-close:hover:not(:disabled) {
+    background: #fef3c7;
+    border-color: #fcd34d;
+}
+.icon-btn-close:disabled {
+    cursor: wait;
+    opacity: 0.65;
+}
+.icon-btn-report {
+    color: #047857;
+    background: #ecfdf5;
+    border-color: #a7f3d0;
+}
+.icon-btn-report:hover {
+    background: #d1fae5;
+    border-color: #6ee7b7;
 }
 .icon-btn-edit {
     color: #2563eb;

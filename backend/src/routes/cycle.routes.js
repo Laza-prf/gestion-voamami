@@ -18,19 +18,21 @@ const validations = [
     body("duree_credit_mois").notEmpty().withMessage("La duree_credit_mois est requise")    
 ]
 
+const adminOrAgent = requireRole("ADMINISTRATEUR", "AGENT_FID");
+
 //GET /api/cyles
-router.get("/", authMiddleware, agentVoamamiScope, cycleController.findAll);
+router.get("/", authMiddleware, adminOrAgent, agentVoamamiScope, cycleController.findAll);
 
 //GET /api/cycles/:id
-router.get("/:id", authMiddleware, agentVoamamiScope, cycleController.findById);
+router.get("/:id", authMiddleware, adminOrAgent, agentVoamamiScope, cycleController.findById);
 
 //POST /api/cycles (agent uniquement)
-router.post("/", authMiddleware, agentVoamamiScope, cycleController.create);
+router.post("/", authMiddleware, adminOrAgent, agentVoamamiScope, cycleController.create);
 
 //PUT /api/membres/:id (agent uniquement)
-router.put("/:id", authMiddleware, agentVoamamiScope, cycleController.update);
+router.put("/:id", authMiddleware, adminOrAgent, agentVoamamiScope, cycleController.update);
 
 //DELETE /api/membres/:id (agent uniquement)
-router.delete("/:id", authMiddleware, agentVoamamiScope, cycleController.delete);
+router.delete("/:id", authMiddleware, adminOrAgent, agentVoamamiScope, cycleController.delete);
 
 module.exports = router;

@@ -153,7 +153,7 @@
                             <div class="menu-divider"></div>
                             <router-link :to="`/seances/${seance.id}/modifier`" class="menu-item" @click="closeMenu">Modifier</router-link>
                             <button class="menu-item" @click="closeSeance(seance)">Clôturer la séance</button>
-                            <button class="menu-item menu-item-danger" @click="deleteSeance(seance)">Supprimer</button>
+                            <button v-if="!isAgentFid" class="menu-item menu-item-danger" @click="deleteSeance(seance)">Supprimer</button>
                         </template>
                     </div>
                 </div>

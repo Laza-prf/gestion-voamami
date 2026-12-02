@@ -105,6 +105,42 @@ exports.create = async (req, res, next) => {
     }
 };
 
+exports.update = async (req, res, next) => {
+    try {
+        const payload = {
+            montant_capital: Number(req.body?.montant_capital),
+            agr_id: toNullableId(req.body?.agr_id),
+            observation: typeof req.body?.observation === "string"
+                ? req.body.observation.trim() || null
+                : null
+        };
+        if (!Number.isFinite(payload.montant_capital) || payload.montant_capital <= 0) {
+            return res.status(422).json({
+                success: false,
+                message: "Le montant du capital doit être supérieur à zéro."
+            });
+        }
+        const credit = await Credit.update(req.params.id, payload, req.user);
+        return res.json({
+            success: true,
+            message: "Crédit modifié avec succès.",
+            data: credit
+        });
+    } catch (error) {
+        console.error("Erreur modification crédit :", error);
+        if ([
+            "CONTEXT_NOT_FOUND", "SEANCE_CLOSED", "CYCLE_NOT_OPEN",
+            "INVALID_CAPITAL", "CREDIT_HAS_REPAYMENTS", "ACCESS_DENIED"
+        ].includes(error.code)) {
+            return res.status(error.code === "ACCESS_DENIED" ? 403 : 422).json({
+                success: false,
+                message: error.message
+            });
+        }
+        return next(error);
+    }
+};
+
 exports.findAll = async (req, res, next) => {
     try {
         const credits = await Credit.findAll({

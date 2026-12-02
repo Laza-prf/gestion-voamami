@@ -61,6 +61,7 @@ const routes = [
       { path: "cycles", name: "cycles", component: () => import("../views/cycles/CycleList.vue"), meta: { requiresAuth: true, roles: ["ADMINISTRATEUR", "AGENT_FID"] } },
       { path: "cycles/nouveau", name: "cycle-nouveau", component: () => import("../views/cycles/CycleForm.vue"), meta: { requiresAuth: true, roles: ["ADMINISTRATEUR", "AGENT_FID"] } },
       { path: "cycles/:id/modifier", name: "cycle-modifier", component: () => import("../views/cycles/CycleForm.vue"), meta: { requiresAuth: true, roles: ["ADMINISTRATEUR", "AGENT_FID"] } },
+      { path: "synchronisation", name: "synchronisation", component: () => import("../views/Synchronisation.vue"), meta: { requiresAuth: true, roles: ["AGENT_FID"] } },
       { path: "agr", name: "agr", component: () => import("../views/agr/agrList.vue") },
       { path: "agr/nouveau", name: "agr-nouveau", component: () => import("../views/agr/agrForm.vue") },
       { path: "agr/:id/modifier", name: "agr-modifier", component: () => import("../views/agr/agrForm.vue") },

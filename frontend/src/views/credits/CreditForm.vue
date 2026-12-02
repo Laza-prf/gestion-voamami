@@ -7,7 +7,7 @@
                 </router-link>
                 <h1>
                     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
-                    Nouveau crédit
+                    {{ isEditing ? "Modifier le crédit" : "Nouveau crédit" }}
                 </h1>
             </div>
         </div>
@@ -60,7 +60,11 @@
                     Membre
                 </legend>
                 <div class="form-grid">
-                    <div class="form-field form-field-full">
+                    <div v-if="isEditing" class="form-field form-field-full">
+                        <label>Membre bénéficiaire</label>
+                        <p class="context-value">{{ editingCredit?.membre_nom }} {{ editingCredit?.membre_prenom }}</p>
+                    </div>
+                    <div v-else class="form-field form-field-full">
                         <label for="membre_id">Membre bénéficiaire <span class="req">*</span></label>
                         <div class="select-wrapper">
                             <select
@@ -149,10 +153,10 @@
 
             <!-- Actions -->
             <div class="form-actions">
-                <button type="submit" class="btn btn-primary" :disabled="saving || !seance || !membres.length">
+                <button type="submit" class="btn btn-primary" :disabled="saving || !seance || (!isEditing && !membres.length)">
                     <svg v-if="saving" class="spinner-sm" width="16" height="16" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3" stroke-dasharray="31.4" stroke-dashoffset="10" stroke-linecap="round"/></svg>
                     <svg v-else width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
-                    {{ saving ? "Enregistrement…" : "Accorder le crédit" }}
+                    {{ saving ? "Enregistrement…" : isEditing ? "Enregistrer les modifications" : "Accorder le crédit" }}
                 </button>
                 <router-link :to="cancelLink" class="btn btn-ghost">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
@@ -177,9 +181,22 @@ import { excludedMemberIdsFromPresence } from "../../utils/presence.js";
 const route = useRoute();
 const router = useRouter();
 const toast = useToast();
+const editId = Number(route.query.edit_id) || null;
+const isEditing = computed(() => Number.isInteger(editId) && editId > 0);
+const editingCredit = ref(null);
 const cancelLink = computed(() =>
     route.query.assistant === "1"
-        ? `/seances/${form.seance_id}/operations?etape=3`
+        ? isEditing.value
+            ? {
+                path: `/seances/${form.seance_id}/operations`,
+                query: {
+                    etape: "6",
+                    ...(typeof route.query.verifie === "string"
+                        ? { verifie: route.query.verifie }
+                        : {})
+                }
+            }
+            : `/seances/${form.seance_id}/operations?etape=3`
         : { path: "/credits", query: { seance_id: form.seance_id } }
 );
 
@@ -243,6 +260,23 @@ async function loadContext() {
 
     const agrsData = extractData(agrsResponse);
     agrs.value = agrsData.data ?? agrsData.agrs ?? agrsData ?? [];
+
+    if (isEditing.value) {
+        const creditResponse = await creditService.getById(editId);
+        const creditData = extractData(creditResponse);
+        editingCredit.value = creditData.data ?? creditData;
+        if (
+            Number(editingCredit.value.seance_id) !== Number(form.seance_id) ||
+            Number(editingCredit.value.principal_rembourse) > 0 ||
+            Number(editingCredit.value.interet_rembourse) > 0
+        ) {
+            throw new Error("Ce crédit n’est plus modifiable.");
+        }
+        form.membre_id = Number(editingCredit.value.membre_id);
+        form.agr_id = editingCredit.value.agr_id ? String(editingCredit.value.agr_id) : "";
+        form.montant_capital = Number(editingCredit.value.montant_capital);
+        form.observation = editingCredit.value.observation || "";
+    }
 }
 
 async function submit() {
@@ -252,21 +286,36 @@ async function submit() {
 
     if (!seance.value) { error.value = "Séance introuvable."; return; }
     if (seance.value.statut !== "OUVERTE") { error.value = "La séance est déjà clôturée."; return; }
-    if (!form.membre_id) { error.value = "Veuillez sélectionner un membre."; return; }
+    if (!isEditing.value && !form.membre_id) { error.value = "Veuillez sélectionner un membre."; return; }
     if (!Number.isFinite(capital) || capital <= 0) { error.value = "Le montant du capital doit être supérieur à zéro."; return; }
 
     saving.value = true;
     try {
-        const response = await creditService.create({
-            seance_id: Number(form.seance_id),
-            membre_id: Number(form.membre_id),
+        const payload = {
             agr_id: form.agr_id === "" ? null : Number(form.agr_id),
             montant_capital: capital,
             observation: form.observation || null
-        });
+        };
+        const response = isEditing.value
+            ? await creditService.update(editId, payload)
+            : await creditService.create({
+                ...payload,
+                seance_id: Number(form.seance_id),
+                membre_id: Number(form.membre_id)
+            });
         toast.success(response.data?.message || "Crédit enregistré avec succès.");
         if (route.query.assistant === "1") {
-            await router.push(`/seances/${form.seance_id}/operations?etape=4`);
+            await router.push(isEditing.value
+                ? {
+                    path: `/seances/${form.seance_id}/operations`,
+                    query: {
+                        etape: "6",
+                        ...(typeof route.query.verifie === "string"
+                            ? { verifie: route.query.verifie }
+                            : {})
+                    }
+                }
+                : `/seances/${form.seance_id}/operations?etape=4`);
         } else {
             await router.push({ path: "/credits", query: { seance_id: String(form.seance_id) } });
         }

@@ -179,6 +179,117 @@ class Credit {
         return Credit.findById(result.insertId, user);
     }
 
+    static async update(id, data, user) {
+        const creditId = Number(id);
+        const capital = Number(data?.montant_capital);
+        if (!Number.isInteger(creditId) || creditId <= 0) {
+            throw Object.assign(new Error("Identifiant de crédit invalide."), { code: "CONTEXT_NOT_FOUND" });
+        }
+        if (!Number.isFinite(capital) || capital <= 0) {
+            throw Object.assign(new Error("Le montant du capital doit être supérieur à zéro."), { code: "INVALID_CAPITAL" });
+        }
+
+        const connection = await promisePool.getConnection();
+        let transactionStarted = false;
+        try {
+            await connection.beginTransaction();
+            transactionStarted = true;
+            const [credits] = await connection.query(
+                `SELECT cr.*, s.statut AS seance_statut, cy.statut AS cycle_statut,
+                        cy.voamami_id,
+                        v.agent_responsable_id, m.solde_epargne
+                 FROM credits cr
+                 INNER JOIN seances s ON s.id = cr.seance_id
+                 INNER JOIN cycles cy ON cy.id = cr.cycle_id
+                 INNER JOIN voamami v ON v.id = cy.voamami_id
+                 INNER JOIN membres m ON m.id = cr.membre_id
+                 WHERE cr.id = ?
+                 FOR UPDATE OF cr, s, cy, m`,
+                [creditId]
+            );
+            const credit = credits[0];
+            if (!credit) throw Object.assign(new Error("Crédit introuvable."), { code: "CONTEXT_NOT_FOUND" });
+            if (
+                user?.role === "AGENT_FID" &&
+                Number(credit.agent_responsable_id) !== Number(user.id)
+            ) {
+                throw Object.assign(new Error("Vous ne pouvez pas gérer les crédits de ce VOAMAMI."), { code: "ACCESS_DENIED" });
+            }
+            if (credit.seance_statut !== "OUVERTE") {
+                throw Object.assign(new Error("La séance est déjà clôturée."), { code: "SEANCE_CLOSED" });
+            }
+            if (credit.cycle_statut !== "OUVERT") {
+                throw Object.assign(new Error("Le cycle doit être ouvert."), { code: "CYCLE_NOT_OPEN" });
+            }
+
+            const [repayments] = await connection.query(
+                "SELECT 1 FROM remboursements WHERE credit_id = ? LIMIT 1 FOR UPDATE",
+                [creditId]
+            );
+            if (repayments.length) {
+                throw Object.assign(
+                    new Error("Un crédit ne peut plus être modifié après l’enregistrement d’un remboursement."),
+                    { code: "CREDIT_HAS_REPAYMENTS" }
+                );
+            }
+
+            if (capital > Number(credit.solde_epargne || 0) * 3) {
+                throw Object.assign(new Error("Le crédit ne peut pas dépasser trois fois le solde d’épargne du membre."), { code: "INVALID_CAPITAL" });
+            }
+            const [cashRows] = await connection.query(
+                `SELECT COALESCE(SUM(CASE WHEN sens = 'ENTREE' THEN montant ELSE -montant END), 0) AS solde
+                 FROM mouvements_caisse WHERE cycle_id = ?`,
+                [credit.cycle_id]
+            );
+            const available = Number(cashRows[0]?.solde || 0) + Number(credit.montant_capital);
+            if (capital > available) {
+                throw Object.assign(new Error("La caisse du VOAMAMI ne dispose pas de fonds suffisants pour ce crédit."), { code: "INVALID_CAPITAL" });
+            }
+
+            await connection.query(
+                `UPDATE credits
+                 SET agr_id = ?, montant_capital = ?,
+                     montant_interet = ROUND(? * ? / 100, 2),
+                     montant_total = ? + ROUND(? * ? / 100, 2),
+                     observation = ?
+                 WHERE id = ?`,
+                [
+                    data?.agr_id || null,
+                    capital,
+                    capital,
+                    credit.taux_interet,
+                    capital,
+                    capital,
+                    credit.taux_interet,
+                    typeof data?.observation === "string" ? data.observation.trim() || null : null,
+                    creditId
+                ]
+            );
+            const [creditMovements] = await connection.query(
+                `SELECT id FROM mouvements_caisse
+                 WHERE credit_id = ? AND type_mouvement = 'CREDIT'
+                 FOR UPDATE`,
+                [creditId]
+            );
+            if (creditMovements.length !== 1) {
+                throw new Error("Le mouvement de caisse associé à ce crédit est introuvable ou incohérent.");
+            }
+            await connection.query(
+                `UPDATE mouvements_caisse SET montant = ?
+                 WHERE id = ?`,
+                [capital, creditMovements[0].id]
+            );
+            await connection.commit();
+            transactionStarted = false;
+            return Credit.findById(creditId, user);
+        } catch (error) {
+            if (transactionStarted) await connection.rollback();
+            throw error;
+        } finally {
+            connection.release();
+        }
+    }
+
     static async findAll(filters = {}) {
         let sql = `
             SELECT
@@ -203,8 +314,10 @@ class Credit {
 
                 s.numero_seance,
                 s.date_seance,
+                s.statut AS seance_statut,
 
                 cy.numero_cycle,
+                cy.statut AS cycle_statut,
 
                 v.id AS voamami_id,
                 v.code AS voamami_code,

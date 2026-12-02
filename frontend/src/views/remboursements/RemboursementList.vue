@@ -94,6 +94,7 @@
                         <th class="text-right">Intérêt</th>
                         <th class="text-right">Total</th>
                         <th>Date</th>
+                        <th v-if="isAssistantSession">Actions</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -105,6 +106,14 @@
                         <td class="text-right">{{ money(item.montant_interet) }}</td>
                         <td class="text-right td-bold">{{ money(item.montant) }}</td>
                         <td>{{ date(item.date_remboursement) }}</td>
+                        <td v-if="isAssistantSession">
+                            <router-link
+                                v-if="item.seance_statut === 'OUVERTE' && item.cycle_statut === 'OUVERT'"
+                                class="edit-link"
+                                :to="editLink(item)"
+                            >Modifier</router-link>
+                            <span v-else class="muted">Non modifiable</span>
+                        </td>
                     </tr>
                 </tbody>
             </table>
@@ -151,6 +160,20 @@ const voamamis = ref([]);
 const seances = ref([]);
 
 const seanceId = computed(() => route.query.seance_id || null);
+const isAssistantSession = computed(() => route.query.assistant === "1" && Boolean(seanceId.value));
+function editLink(item) {
+    return {
+        path: "/remboursements/nouveau",
+        query: {
+            seance_id: String(item.seance_id),
+            assistant: "1",
+            edit_id: String(item.id),
+            ...(typeof route.query.verifie === "string"
+                ? { verifie: route.query.verifie }
+                : {})
+        }
+    };
+}
 const newLink = computed(() => ({
     path: "/remboursements/nouveau",
     query: seanceId.value ? { seance_id: seanceId.value } : {}
@@ -266,6 +289,9 @@ onMounted(load);
     align-items: center;
     gap: 0.5rem;
 }
+.edit-link { color: #2563eb; font-weight: 600; text-decoration: none; }
+.edit-link:hover { text-decoration: underline; }
+.muted { color: #94a3b8; font-size: .85rem; }
 .subtitle {
     margin: 0.25rem 0 0;
     font-size: 0.85rem;

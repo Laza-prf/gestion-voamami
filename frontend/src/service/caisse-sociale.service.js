@@ -21,6 +21,12 @@ createCotisationForSeance(seanceId, payload) {
         payload
     );
 },
+updateCotisationForSeance(seanceId, cotisationId, payload) {
+    return api.put(
+        `/seances/${seanceId}/cotisations-sociales/${cotisationId}`,
+        payload
+    );
+},
 
 };
 

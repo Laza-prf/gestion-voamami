@@ -1,49 +1,36 @@
 const { promisePool } = require("../config/db.js");
 
 class Agr {
-    // Creer nouveau AGR
     static async create(data) {
-        const {
-
-            libelle,
-            description = null,
-            actif = true
-        } = data;
-
-        const sql = 'INSERT INTO agr (libelle, description, actif) VALUES (?, ?, ?)';
-
+        const { libelle, description = null, actif = 1 } = data;
+        const sql = `
+            INSERT INTO agr (libelle, description, actif)
+            VALUES (?, ?, ?)
+        `;
         const [result] = await promisePool.query(sql, [
-
             libelle,
             description,
-
             actif
         ]);
 
         return {
-
+            id: result.insertId,
             libelle,
             description,
-
             actif
         };
     }
 
-    //Mise a jour
-    static async update(id,data) {
-        const {
-            libelle,
-            description = null,
-
-            actif = true
-        } = data;
-
-        const sql = 'UPDATE agr SET libelle = ?, description = ?, actif = ? WHERE id = ?';
-
+    static async update(id, data) {
+        const { libelle, description = null, actif = 1 } = data;
+        const sql = `
+            UPDATE agr
+            SET libelle = ?, description = ?, actif = ?
+            WHERE id = ?
+        `;
         const [result] = await promisePool.query(sql, [
             libelle,
             description,
-
             actif,
             id
         ]);
@@ -51,9 +38,8 @@ class Agr {
         return result.affectedRows > 0;
     }
 
-    //Suppression
     static async delete(id) {
-        const sql = 'DELETE FROM agr WHERE id = ?';
+        const sql = "DELETE FROM agr WHERE id = ?";
         const [result] = await promisePool.query(sql, [id]);
         return result.affectedRows > 0;
     }

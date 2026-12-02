@@ -40,26 +40,24 @@
                         <span class="nav-icon" v-html="item.icon"></span>
                         <span class="nav-label">{{ item.label }}</span>
                     </router-link>
-                    <button
+                    <router-link
                         v-if="auth.isAgentFid"
-                        type="button"
-                        class="nav-item nav-item-sub sync-nav-item"
-                        :disabled="!canSynchronize"
+                        to="/synchronisation"
+                        :class="['nav-item nav-item-sub sync-nav-item', { active: isActive('/synchronisation') }]"
                         :title="auth.offlineOnly && online
                             ? 'Connectez-vous en ligne pour synchroniser.'
                             : !online
-                                ? 'La synchronisation sera disponible au retour du réseau.'
+                                ? 'Consultez les opérations en attente. La synchronisation sera disponible au retour du réseau.'
                                 : pendingCount === 0
                                     ? 'Aucune opération en attente.'
                                     : ''"
-                        @click="requestSynchronization"
                     >
                         <span class="nav-icon" v-html="icons.synchronisation"></span>
                         <span class="nav-label">
                             {{ syncing ? "Synchronisation…" : "Synchronisation" }}
                         </span>
                         <span v-if="pendingCount" class="sync-count">{{ pendingCount }}</span>
-                    </button>
+                    </router-link>
                     <span v-if="auth.isAgentFid && queueError" class="sync-nav-error">
                         {{ queueError }}
                     </span>
@@ -145,14 +143,6 @@ const preparationFailed = ref(false);
 watch(() => route.fullPath, () => emit("close"));
 watch(() => [auth.token, auth.offlineOnly], refreshPendingCount);
 
-const canSynchronize = computed(() =>
-    online.value &&
-    Boolean(auth.token) &&
-    !auth.offlineOnly &&
-    pendingCount.value > 0 &&
-    !syncing.value
-);
-
 async function refreshPendingCount() {
     try {
         const ownerId = getOfflineOwnerId();
@@ -167,12 +157,6 @@ async function refreshPendingCount() {
 
 function updateConnection() {
     online.value = navigator.onLine;
-}
-
-function requestSynchronization() {
-    if (canSynchronize.value) {
-        window.dispatchEvent(new Event("voamami-request-sync"));
-    }
 }
 
 async function prepareOffline() {

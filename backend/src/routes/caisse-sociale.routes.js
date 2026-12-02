@@ -86,5 +86,4 @@ router.post(
     idempotency,
     caisseSocialeController.createCotisationForSeance
 );
-
 module.exports = router;

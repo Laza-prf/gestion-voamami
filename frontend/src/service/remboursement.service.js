@@ -12,5 +12,8 @@ export default {
     },
     createMany(data) {
         return api.post("/remboursements", data);
+    },
+    update(id, data) {
+        return api.put(`/remboursements/${id}`, data);
     }
 };

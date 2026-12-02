@@ -164,5 +164,10 @@ router.get(
     caisseSocialeController.getCotisationsBySeance
 );
 
+router.put(
+    "/:seanceId/cotisations-sociales/:id",
+    authMiddleware,
+    caisseSocialeController.updateCotisationForSeance
+);
 
 module.exports = router;

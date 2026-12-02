@@ -7,7 +7,7 @@
                 </router-link>
 
                 <p class="eyebrow">Assistant des opérations</p>
-                <h1>Cotisation sociale</h1>
+                <h1>{{ isEditing ? "Modifier la cotisation sociale" : "Cotisation sociale" }}</h1>
                 <p class="muted">
                     Enregistrez la contribution sociale d’un membre pendant
                     la séance active.
@@ -215,15 +215,38 @@ const seanceId = computed(() => {
     const id = Number(routeValue);
     return Number.isInteger(id) && id > 0 ? id : null;
 });
+const isEditing = computed(() =>
+    Number.isInteger(Number(route.query.edit_id)) && Number(route.query.edit_id) > 0
+);
 
 const backUrl = computed(() =>
-    seanceId.value
+    isEditing.value && route.query.assistant === "1" && seanceId.value
+        ? {
+            path: `/seances/${seanceId.value}/operations`,
+            query: {
+                etape: "6",
+                ...(typeof route.query.verifie === "string"
+                    ? { verifie: route.query.verifie }
+                    : {})
+            }
+        }
+        : seanceId.value
         ? `/seances/${seanceId.value}/operations?etape=2`
         : "/caisse-sociale"
 );
 const successUrl = computed(() =>
     route.query.assistant === "1" && seanceId.value
-        ? `/seances/${seanceId.value}/operations?etape=3`
+        ? isEditing.value
+            ? {
+                path: `/seances/${seanceId.value}/operations`,
+                query: {
+                    etape: "6",
+                    ...(typeof route.query.verifie === "string"
+                        ? { verifie: route.query.verifie }
+                        : {})
+                }
+            }
+            : `/seances/${seanceId.value}/operations?etape=3`
         : backUrl.value
 );
 
@@ -394,6 +417,23 @@ async function loadContext() {
             return sameVoamami && isActiveMember(membre);
         });
 
+        if (isEditing.value) {
+            const cotisationsResponse =
+                await caisseSocialeService.getCotisationsBySeance(seanceId.value);
+            const cotisation = extractRows(cotisationsResponse)
+                .find((item) => Number(item.id) === Number(route.query.edit_id));
+            if (!cotisation) {
+                throw new Error("Cotisation introuvable pour cette séance.");
+            }
+            if (cotisation.seance_statut !== "OUVERTE") {
+                throw new Error("Cette séance est clôturée : la cotisation ne peut plus être modifiée.");
+            }
+            form.membre_id = String(cotisation.membre_id);
+            form.mois_concerne = String(cotisation.mois_concerne).slice(0, 7);
+            form.montant = Number(cotisation.montant);
+            form.observation = cotisation.observation || "";
+        }
+
         if (membres.value.length === 0) {
             error.value =
                 "Aucun membre actif n’est disponible pour cette séance.";
@@ -493,19 +533,28 @@ async function submit() {
 
 
     try {
-        const response =
+        if (isEditing.value) {
+            await caisseSocialeService.updateCotisationForSeance(
+                seanceId.value,
+                route.query.edit_id,
+                payload
+            );
+        } else {
             await caisseSocialeService.createCotisationForSeance(
                 seanceId.value,
                 payload
             );
+        }
 
         console.log(
-            "Cotisation sociale créée :",
+            isEditing.value ? "Cotisation sociale modifiée :" : "Cotisation sociale créée :",
             response?.data
         );
 
         toast.success(
-            "Cotisation sociale enregistrée avec succès."
+            isEditing.value
+                ? "Cotisation sociale modifiée avec succès."
+                : "Cotisation sociale enregistrée avec succès."
         );
 
         await router.push(successUrl.value);

@@ -352,3 +352,18 @@ exports.createCotisationForSeance = async (req, res) => {
         });
     }
 };
+
+exports.updateCotisationForSeance = async (req, res) => {
+    try {
+        const data = await CaisseSociale.updateCotisationForSeance(
+            req.params.seanceId,
+            req.params.id,
+            req.body,
+            req.user
+        );
+        return ok(res, data);
+    } catch (error) {
+        console.error("Erreur modification cotisation sociale :", error);
+        return fail(res, error, 400);
+    }
+};

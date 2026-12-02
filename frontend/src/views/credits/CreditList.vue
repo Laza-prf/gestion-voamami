@@ -105,6 +105,7 @@
                         <th class="text-right">Reste à payer</th>
                         <th>Échéance</th>
                         <th>Statut</th>
+                        <th v-if="isAssistantSession">Actions</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -123,6 +124,14 @@
                                 <span class="badge-dot"></span>
                                 {{ formatStatut(credit.statut) }}
                             </span>
+                        </td>
+                        <td v-if="isAssistantSession">
+                            <router-link
+                                v-if="credit.seance_statut === 'OUVERTE' && credit.cycle_statut === 'OUVERT' && Number(credit.principal_rembourse) === 0 && Number(credit.interet_rembourse) === 0"
+                                class="edit-link"
+                                :to="editLink(credit)"
+                            >Modifier</router-link>
+                            <span v-else class="muted">Non modifiable</span>
                         </td>
                     </tr>
                 </tbody>
@@ -171,6 +180,20 @@ const voamamis = ref([]);
 const seances = ref([]);
 
 const seanceId = computed(() => route.query.seance_id || null);
+const isAssistantSession = computed(() => route.query.assistant === "1" && Boolean(seanceId.value));
+function editLink(credit) {
+    return {
+        path: "/credits/nouveau",
+        query: {
+            seance_id: String(credit.seance_id),
+            assistant: "1",
+            edit_id: String(credit.id),
+            ...(typeof route.query.verifie === "string"
+                ? { verifie: route.query.verifie }
+                : {})
+        }
+    };
+}
 const newLink = computed(() => ({
     path: "/credits/nouveau",
     query: seanceId.value ? { seance_id: seanceId.value } : {}
@@ -305,6 +328,9 @@ onMounted(load);
     align-items: center;
     gap: 0.5rem;
 }
+.edit-link { color: #2563eb; font-weight: 600; text-decoration: none; }
+.edit-link:hover { text-decoration: underline; }
+.muted { color: #94a3b8; font-size: .85rem; }
 .subtitle {
     margin: 0.25rem 0 0;
     font-size: 0.85rem;

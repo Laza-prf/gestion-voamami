@@ -173,6 +173,45 @@ exports.createMany = async (req, res, next) => {
     }
 };
 
+exports.update = async (req, res, next) => {
+    const principal = Number(req.body?.montant_principal);
+    const interest = Number(req.body?.montant_interet);
+    if (
+        !Number.isFinite(principal) || !Number.isFinite(interest) ||
+        principal < 0 || interest < 0 || (principal === 0 && interest === 0)
+    ) {
+        return res.status(422).json({
+            success: false,
+            message: "Le remboursement doit comporter un montant positif et des montants valides."
+        });
+    }
+    try {
+        const remboursement = await Remboursement.update(req.params.id, {
+            montant_principal: principal,
+            montant_interet: interest,
+            observation: typeof req.body?.observation === "string"
+                ? req.body.observation.trim() || null
+                : null
+        }, req.user);
+        return res.json({
+            success: true,
+            message: "Remboursement modifié avec succès.",
+            data: remboursement
+        });
+    } catch (error) {
+        console.error("Erreur modification remboursement :", error);
+        if ([
+            "CONTEXT_NOT_FOUND", "SEANCE_CLOSED", "CYCLE_NOT_OPEN",
+            "REPAYMENT_EXCEEDS_BALANCE", "INVALID_REPAYMENT", "ACCESS_DENIED"
+        ].includes(error.code)) {
+            return res.status(error.code === "ACCESS_DENIED" ? 403 : 422).json({
+                success: false,
+                message: error.message
+            });
+        }
+        return next(error);
+    }
+};
 
 exports.findAll = async (req, res, next) => {
     try {

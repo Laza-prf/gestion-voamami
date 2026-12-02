@@ -7,7 +7,7 @@
                 </router-link>
                 <h1>
                     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 14 4 9 9 4"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/></svg>
-                    Nouveau remboursement
+                    {{ isEditing ? "Modifier le remboursement" : "Nouveau remboursement" }}
                 </h1>
             </div>
         </div>
@@ -55,7 +55,7 @@
             </div>
 
             <form @submit.prevent="submit" class="form" novalidate>
-                <template v-if="isAssistant">
+                <template v-if="isAssistant && !isEditing">
                     <fieldset class="form-section">
                         <legend>Remboursements des membres présents</legend>
                         <p class="form-hint">
@@ -133,6 +133,7 @@
                                     v-model.number="form.credit_id"
                                     required
                                     @change="onCreditChange"
+                                    :disabled="isEditing"
                                 >
                                     <option :value="null" disabled>— Sélectionner un crédit —</option>
                                     <option
@@ -216,7 +217,7 @@
                 </template>
 
                 <!-- Section: Observation -->
-                <fieldset v-if="!isAssistant" class="form-section">
+                <fieldset v-if="!isAssistant || isEditing" class="form-section">
                     <legend>
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
                         Observation
@@ -253,7 +254,7 @@
                     <button type="submit" class="btn btn-primary" :disabled="saving || !seance">
                         <svg v-if="saving" class="spinner-sm" width="16" height="16" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3" stroke-dasharray="31.4" stroke-dashoffset="10" stroke-linecap="round"/></svg>
                         <svg v-else width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
-                        {{ saving ? "Enregistrement…" : isAssistant ? "Enregistrer tous les remboursements" : "Enregistrer le remboursement" }}
+                        {{ saving ? "Enregistrement…" : isEditing ? "Enregistrer les modifications" : isAssistant ? "Enregistrer tous les remboursements" : "Enregistrer le remboursement" }}
                     </button>
                     <router-link :to="cancelLink" class="btn btn-ghost">
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
@@ -278,18 +279,31 @@ import { excludedMemberIdsFromPresence } from "../../utils/presence.js";
 const route = useRoute();
 const router = useRouter();
 const toast = useToast();
+const editId = Number(route.query.edit_id) || null;
 
 const seance = ref(null);
 const credits = ref([]);
 const repaymentRows = ref([]);
+const editingRepayment = ref(null);
 const loading = ref(true);
 const saving = ref(false);
 const error = ref("");
 const loadError = ref("");
 const isAssistant = computed(() => route.query.assistant === "1");
+const isEditing = computed(() => Number.isInteger(editId) && editId > 0);
 const cancelLink = computed(() =>
     isAssistant.value
-        ? `/seances/${form.seance_id}/operations?etape=4`
+        ? isEditing.value
+            ? {
+                path: `/seances/${form.seance_id}/operations`,
+                query: {
+                    etape: "6",
+                    ...(typeof route.query.verifie === "string"
+                        ? { verifie: route.query.verifie }
+                        : {})
+                }
+            }
+            : `/seances/${form.seance_id}/operations?etape=4`
         : "/seances"
 );
 const selectedRepaymentCount = computed(() =>
@@ -357,16 +371,50 @@ async function loadContext() {
         throw new Error("La séance ne possède pas de cycle valide.");
     }
 
+    if (isEditing.value) {
+        const repaymentResponse = await remboursementService.getById(editId);
+        const repayment = repaymentResponse.data?.data ?? repaymentResponse.data;
+        if (
+            !repayment ||
+            Number(repayment.seance_id) !== Number(form.seance_id)
+        ) {
+            throw new Error("Remboursement introuvable pour cette séance.");
+        }
+        editingRepayment.value = repayment;
+    }
+
     const allCredits = creditsResponse.data.data ?? [];
     if (!Array.isArray(allCredits)) {
         throw new Error("Le format des crédits reçus est invalide.");
     }
     credits.value = allCredits.filter((c) =>
         Number(c.cycle_id) === Number(seance.value.cycle_id) &&
-        (c.statut === "EN_COURS" || c.statut === "EN_RETARD")
+        (
+            c.statut === "EN_COURS" ||
+            c.statut === "EN_RETARD" ||
+            (isEditing.value && Number(c.id) === Number((editingRepayment.value || {}).credit_id))
+        )
     );
 
-    if (isAssistant.value) {
+    if (isEditing.value) {
+        const repayment = editingRepayment.value;
+        form.credit_id = Number(repayment.credit_id);
+        form.cycle_id = Number(repayment.cycle_id);
+        form.membre_id = Number(repayment.membre_id);
+        form.montant_principal = Number(repayment.montant_principal);
+        form.montant_interet = Number(repayment.montant_interet);
+        form.observation = repayment.observation || "";
+        const credit = credits.value.find((item) => Number(item.id) === Number(repayment.credit_id));
+        if (!credit) throw new Error("Le crédit associé à ce remboursement est introuvable.");
+        credit.principal_rembourse = Number(credit.principal_rembourse || 0) - Number(repayment.montant_principal);
+        credit.interet_rembourse = Number(credit.interet_rembourse || 0) - Number(repayment.montant_interet);
+        credit.total_rembourse = credit.principal_rembourse + credit.interet_rembourse;
+        credit.reste_a_payer = Math.max(0,
+            Number(credit.montant_total) - credit.total_rembourse
+        );
+    }
+
+    if (isAssistant.value && !isEditing.value) {
         const excludedMemberIds = excludedMemberIdsFromPresence(presenceResponse);
         const savedRepayments = repaymentsResponse.data?.data ?? [];
         if (!Array.isArray(savedRepayments)) {
@@ -417,7 +465,7 @@ async function submit() {
 
     if (!seance.value) { error.value = "Séance introuvable."; return; }
     if (seance.value.statut !== "OUVERTE") { error.value = "La séance est déjà clôturée."; return; }
-    if (isAssistant.value) {
+    if (isAssistant.value && !isEditing.value) {
         const invalidRow = repaymentRows.value.find((row) => {
             const principal = Number(row.montant_principal);
             const interest = Number(row.montant_interet);
@@ -473,18 +521,33 @@ async function submit() {
 
     saving.value = true;
     try {
-        const response = await remboursementService.create({
-            credit_id: Number(form.credit_id),
-            seance_id: Number(form.seance_id),
+        const payload = {
             montant_principal: Number(form.montant_principal),
             montant_interet: Number(form.montant_interet),
             observation: form.observation || null
-        });
+        };
+        const response = isEditing.value
+            ? await remboursementService.update(editId, payload)
+            : await remboursementService.create({
+                ...payload,
+                credit_id: Number(form.credit_id),
+                seance_id: Number(form.seance_id)
+            });
         toast.success(response.data?.message || "Remboursement enregistré avec succès.");
         if (route.query.assistant === "1") {
-            router.push(`/seances/${form.seance_id}/operations?etape=5`);
+            await router.push(isEditing.value
+                ? {
+                    path: `/seances/${form.seance_id}/operations`,
+                    query: {
+                        etape: "6",
+                        ...(typeof route.query.verifie === "string"
+                            ? { verifie: route.query.verifie }
+                            : {})
+                    }
+                }
+                : `/seances/${form.seance_id}/operations?etape=5`);
         } else {
-            router.push({ path: "/remboursements", query: { seance_id: form.seance_id } });
+            await router.push({ path: "/remboursements", query: { seance_id: form.seance_id } });
         }
     } catch (e) {
         error.value = e.response?.data?.message || "Erreur lors de l'enregistrement du remboursement.";

@@ -113,12 +113,17 @@
                             </tr>
                         </thead>
                         <tbody>
-                            <tr v-for="row in rows" :key="row.membre.id">
+                            <tr
+                                v-for="row in rows"
+                                :key="row.membre.id"
+                                :class="['presence-row', `presence-row-${presenceStatusClass(row.statut)}`]"
+                            >
                                 <td>{{ row.membre.numero_membre }}</td>
                                 <td><strong>{{ row.membre.nom }} {{ row.membre.prenom || "" }}</strong></td>
                                 <td>
                                     <select
                                         v-model="row.statut"
+                                        :class="['presence-status', `presence-status-${presenceStatusClass(row.statut)}`]"
                                         :disabled="seance.statut !== 'OUVERTE' || row.saving"
                                         @change="row.saved = false"
                                     >
@@ -198,6 +203,12 @@ const statusCounts = computed(() => rows.value.reduce((counts, row) => {
     if (row.statut === "EXCUSE") counts.excuse++;
     return counts;
 }, { present: 0, absent: 0, excuse: 0, pending: 0 }));
+
+function presenceStatusClass(status) {
+    if (status === "ABSENT") return "absent";
+    if (status === "EXCUSE") return "excuse";
+    return "present";
+}
 
 function formatDate(value) {
     if (!value) return "—";
@@ -389,6 +400,28 @@ table { width: 100%; border-collapse: collapse; background: #fff; }
 th, td { padding: .75rem; border-bottom: 1px solid #e2e8f0; text-align: left; white-space: nowrap; }
 th { background: #f8fafc; color: #475569; font-size: .82rem; }
 td { color: #334155; }
+.presence-row-present td { color: #111827; }
+.presence-row-absent { background: #fff7f7; }
+.presence-row-absent td { color: #b91c1c; }
+.presence-row-excuse { background: #fffcdf; }
+.presence-row-excuse td { color: #854d0e; }
+select.presence-status-present {
+    border-color: #cbd5e1;
+    background: #fff;
+    color: #111827;
+}
+select.presence-status-absent {
+    border-color: #fca5a5;
+    background: #fee2e2;
+    color: #b91c1c;
+    font-weight: 600;
+}
+select.presence-status-excuse {
+    border-color: #fde68a;
+    background: #fef9c3;
+    color: #854d0e;
+    font-weight: 600;
+}
 select, input { min-width: 150px; padding: .55rem .65rem; border: 1px solid #cbd5e1; border-radius: 6px; background: #fff; font: inherit; }
 .toolbar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; padding: 1rem; border-bottom: 1px solid #e2e8f0; }
 .summary { display: flex; flex-wrap: wrap; gap: 1rem; color: #64748b; }
