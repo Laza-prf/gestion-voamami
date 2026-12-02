@@ -1,0 +1,40 @@
+@startuml DSC_enregistrer_remboursement
+title Diagramme de séquence de conception — Enregistrer un remboursement
+
+hide footbox
+skinparam shadowing false
+skinparam sequence {
+    ArrowColor #1F4E79
+    LifeLineBorderColor #1F4E79
+    LifeLineBackgroundColor #F4F8FC
+    ParticipantBorderColor #1F4E79
+    ParticipantBackgroundColor #EAF2F8
+    ActorBorderColor #1F4E79
+    ActorBackgroundColor #EAF2F8
+}
+
+actor "Agent FID" as Agent
+boundary "Vue\n(Enregistrement des remboursements)" as Vue
+control "Contrôleur\n(RemboursementController)" as Controleur
+entity "Modèle\n(Remboursement)" as Modele
+database "Base de données" as BD
+
+Agent -> Vue : Sélectionner un crédit en cours
+Vue --> Agent : Afficher le formulaire de remboursement
+Agent -> Vue : Saisir le montant et valider
+Vue -> Controleur : enregistrer(remboursement)
+Controleur -> Controleur : Vérifier le montant\net l'état du crédit
+
+alt Montant valide et crédit en cours
+    Controleur -> Modele : create(remboursement)
+    Modele -> BD : Enregistrer le remboursement\net mettre à jour le solde
+    BD --> Modele : Confirmation
+    Modele --> Controleur : Remboursement enregistré
+    Controleur --> Vue : Actualiser le crédit
+    Vue --> Agent : Afficher la confirmation
+else Montant invalide ou crédit indisponible
+    Controleur --> Vue : Retourner un message d'erreur
+    Vue --> Agent : Afficher le message d'erreur
+end
+
+@enduml

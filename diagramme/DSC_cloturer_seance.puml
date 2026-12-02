@@ -1,0 +1,38 @@
+@startuml DSC_cloturer_seance
+title Diagramme de séquence de conception — Clôturer une séance
+
+hide footbox
+skinparam shadowing false
+skinparam sequence {
+    ArrowColor #1F4E79
+    LifeLineBorderColor #1F4E79
+    LifeLineBackgroundColor #F4F8FC
+    ParticipantBorderColor #1F4E79
+    ParticipantBackgroundColor #EAF2F8
+    ActorBorderColor #1F4E79
+    ActorBackgroundColor #EAF2F8
+}
+
+actor "Agent FID" as Agent
+boundary "Vue\n(Assistant de séance)" as Vue
+control "Contrôleur\n(SeanceController)" as Controleur
+entity "Modèle\n(Seance)" as Modele
+database "Base de données" as BD
+
+Agent -> Vue : Demander la clôture de la séance
+Vue -> Controleur : cloturer(idSeance)
+Controleur -> Modele : close(idSeance)
+Modele -> BD : Vérifier et clôturer la séance
+BD --> Modele : Résultat de la clôture
+
+alt Séance existante et ouverte
+    Modele --> Controleur : Séance clôturée
+    Controleur --> Vue : Confirmer la clôture
+    Vue --> Agent : Afficher la séance clôturée
+else Séance introuvable ou déjà clôturée
+    Modele --> Controleur : Retourner une erreur
+    Controleur --> Vue : Retourner un message d'erreur
+    Vue --> Agent : Afficher le message d'erreur
+end
+
+@enduml

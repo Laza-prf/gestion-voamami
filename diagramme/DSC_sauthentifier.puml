@@ -1,0 +1,39 @@
+@startuml DSC_sauthentifier
+title Diagramme de séquence de conception — S'authentifier
+
+hide footbox
+skinparam shadowing false
+skinparam sequence {
+    ArrowColor #1F4E79
+    LifeLineBorderColor #1F4E79
+    LifeLineBackgroundColor #F4F8FC
+    ParticipantBorderColor #1F4E79
+    ParticipantBackgroundColor #EAF2F8
+    ActorBorderColor #1F4E79
+    ActorBackgroundColor #EAF2F8
+}
+
+actor "Utilisateur" as U
+boundary "Vue\n(Formulaire de connexion)" as Vue
+control "Contrôleur\n(AuthController)" as Controleur
+entity "Modèle\n(Utilisateur)" as Modele
+database "Base de données" as BD
+
+U -> Vue : Saisir e-mail et mot de passe
+U -> Vue : Valider le formulaire
+Vue -> Controleur : envoyerIdentifiants(email, motDePasse)
+Controleur -> Modele : rechercherParEmail(email)
+Modele -> BD : Rechercher l'utilisateur
+BD --> Modele : Retourner l'utilisateur
+Modele --> Controleur : Utilisateur ou aucun résultat
+
+alt Identifiants valides et compte actif
+    Controleur -> Controleur : Vérifier le mot de passe\net générer le jeton
+    Controleur --> Vue : Confirmer l'authentification
+    Vue --> U : Afficher le tableau de bord
+else Identifiants invalides ou compte inactif
+    Controleur --> Vue : Retourner un message d'erreur
+    Vue --> U : Afficher le message d'erreur
+end
+
+@enduml

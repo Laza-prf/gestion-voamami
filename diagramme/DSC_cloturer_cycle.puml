@@ -1,0 +1,42 @@
+@startuml DSC_cloturer_cycle
+title Diagramme de séquence de conception — Clôturer un cycle
+
+hide footbox
+skinparam shadowing false
+skinparam sequence {
+    ArrowColor #1F4E79
+    LifeLineBorderColor #1F4E79
+    LifeLineBackgroundColor #F4F8FC
+    ParticipantBorderColor #1F4E79
+    ParticipantBackgroundColor #EAF2F8
+    ActorBorderColor #1F4E79
+    ActorBackgroundColor #EAF2F8
+}
+
+actor "Administrateur" as Admin
+boundary "Vue\n(Gestion des cycles)" as Vue
+control "Contrôleur\n(CycleController)" as Controleur
+entity "Modèle\n(Cycle)" as Modele
+database "Base de données" as BD
+
+Admin -> Vue : Sélectionner un cycle à clôturer
+Vue --> Admin : Afficher le récapitulatif du cycle
+Admin -> Vue : Confirmer la clôture
+Vue -> Controleur : cloturer(idCycle)
+Controleur -> Modele : cloturer(idCycle)
+Modele -> BD : Vérifier les opérations du cycle
+BD --> Modele : Résultat des vérifications
+
+alt Conditions de clôture respectées
+    Modele -> BD : Clôturer le cycle\net enregistrer le résultat
+    BD --> Modele : Confirmation
+    Modele --> Controleur : Cycle clôturé
+    Controleur --> Vue : Retourner le résultat de clôture
+    Vue --> Admin : Afficher la confirmation
+else Crédits non remboursés ou données manquantes
+    Modele --> Controleur : Retourner les éléments à régulariser
+    Controleur --> Vue : Retourner les éléments à régulariser
+    Vue --> Admin : Afficher les éléments à régulariser
+end
+
+@enduml

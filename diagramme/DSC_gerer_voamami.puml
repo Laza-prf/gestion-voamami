@@ -1,0 +1,44 @@
+@startuml DSC_gerer_voamami
+title Diagramme de séquence de conception — Gérer un VOAMAMI
+
+hide footbox
+skinparam shadowing false
+skinparam sequence {
+    ArrowColor #1F4E79
+    LifeLineBorderColor #1F4E79
+    LifeLineBackgroundColor #F4F8FC
+    ParticipantBorderColor #1F4E79
+    ParticipantBackgroundColor #EAF2F8
+    ActorBorderColor #1F4E79
+    ActorBackgroundColor #EAF2F8
+}
+
+actor "Administrateur" as A
+boundary "Vue\n(Gestion des VOAMAMI)" as Vue
+control "Contrôleur\n(VoamamiController)" as Controleur
+entity "Modèle\n(VOAMAMI)" as Modele
+database "Base de données" as BD
+
+A -> Vue : Demander la liste des VOAMAMI
+Vue -> Controleur : lister()
+Controleur -> Modele : findAll()
+Modele -> BD : Rechercher les VOAMAMI
+BD --> Modele : Liste des VOAMAMI
+Modele --> Controleur : Retourner la liste
+Controleur --> Vue : Afficher la liste
+
+A -> Vue : Créer ou modifier un VOAMAMI
+Vue -> Controleur : enregistrer(informations)
+Controleur -> Controleur : Vérifier les informations
+alt Informations valides et code disponible
+    Controleur -> Modele : create() ou update()
+    Modele -> BD : Enregistrer les informations
+    BD --> Modele : Confirmation
+    Modele --> Controleur : VOAMAMI enregistré
+    Controleur --> Vue : Confirmer et actualiser la liste
+else Informations invalides ou code déjà utilisé
+    Controleur --> Vue : Retourner un message d'erreur
+    Vue --> A : Afficher le message d'erreur
+end
+
+@enduml

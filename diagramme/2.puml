@@ -1,0 +1,52 @@
+@startuml
+' Diagramme de séquence système — Gérer un VOAMAMI
+hide footbox
+skinparam shadowing false
+skinparam dpi 150
+skinparam sequence {
+    ArrowColor #1F4E79
+    LifeLineBorderColor #1F4E79
+    LifeLineBackgroundColor #F4F8FC
+    ParticipantBorderColor #1F4E79
+    ParticipantBackgroundColor #EAF2F8
+    ActorBorderColor #1F4E79
+    ActorBackgroundColor #EAF2F8
+    GroupBorderColor #7F8C8D
+    GroupBackgroundColor #F8F9F9
+    MessageAlign center
+    BoxPadding 10
+}
+
+actor "Administrateur" as A
+participant "Système e-VOAMAMI" as S
+
+activate A
+A -> S : 1 : Demander la gestion des VOAMAMI
+activate S
+S -> S : 1.1 : Rechercher les VOAMAMI
+S --> A : 1.2 : Afficher la liste des VOAMAMI
+deactivate S
+A -> S : 2 : Choisir une opération
+activate S
+alt Créer un VOAMAMI
+ A -> S : 2.1 : Saisir les informations du groupe
+ A -> S : 2.2 : Valider l'enregistrement
+ S -> S : 2.3 : Vérifier les informations
+ alt Informations valides et code disponible
+  S -> S : 2.3.1 : Enregistrer le VOAMAMI
+  S --> A : 2.3.2 : Afficher la confirmation
+ else Code déjà utilisé ou données incomplètes
+  S --> A : 2.3.1 : Afficher un message d'erreur
+ end
+else Modifier un VOAMAMI
+ A -> S : 3 : Sélectionner et modifier un VOAMAMI
+ S -> S : 3.1 : Mettre à jour les informations
+ S --> A : 3.2 : Afficher la confirmation
+else Désactiver un VOAMAMI
+ A -> S : 4 : Demander la désactivation
+ S -> S : 4.1 : Modifier le statut du VOAMAMI
+ S --> A : 4.2 : Afficher la confirmation
+end
+deactivate S
+deactivate A
+@enduml

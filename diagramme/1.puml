@@ -1,0 +1,25 @@
+@startuml DSS_Sauthentifier
+skinparam monochrome true
+skinparam shadowing false
+skinparam sequence {
+    ArrowColor black
+    LifeLineBorderColor black
+    LifeLineBackgroundColor white
+    ParticipantBorderColor black
+    ParticipantBackgroundColor white
+    ActorBorderColor black
+    ActorBackgroundColor white
+}
+
+actor "Utilisateur" as User
+participant ":e-VOAMAMI" as Systeme
+
+User -> Systeme : saisirIdentifiants(email, motDePasse)
+
+alt Identifiants valides et compte actif
+    Systeme --> User : afficherTableauDeBord()
+else Identifiants invalides ou compte inactif
+    Systeme --> User : afficherMessageErreur("Identifiants invalides ou compte inactif")
+end
+
+@enduml

@@ -1,0 +1,41 @@
+@startuml DSC_accorder_credit
+title Diagramme de séquence de conception — Accorder un crédit
+
+hide footbox
+skinparam shadowing false
+skinparam sequence {
+    ArrowColor #1F4E79
+    LifeLineBorderColor #1F4E79
+    LifeLineBackgroundColor #F4F8FC
+    ParticipantBorderColor #1F4E79
+    ParticipantBackgroundColor #EAF2F8
+    ActorBorderColor #1F4E79
+    ActorBackgroundColor #EAF2F8
+}
+
+actor "Agent FID" as Agent
+boundary "Vue\n(Accord d'un crédit)" as Vue
+control "Contrôleur\n(CreditController)" as Controleur
+entity "Modèle\n(Credit)" as Modele
+database "Base de données" as BD
+
+Agent -> Vue : Sélectionner un membre
+Vue --> Agent : Afficher le formulaire de crédit
+Agent -> Vue : Saisir les informations du crédit
+Agent -> Vue : Valider l'accord
+Vue -> Controleur : accorder(informations)
+Controleur -> Controleur : Vérifier les informations\net l'éligibilité du membre
+
+alt Informations valides et membre éligible
+    Controleur -> Modele : create(credit)
+    Modele -> BD : Enregistrer le crédit
+    BD --> Modele : Crédit enregistré
+    Modele --> Controleur : Retourner le crédit
+    Controleur --> Vue : Confirmer l'accord du crédit
+    Vue --> Agent : Afficher le crédit accordé
+else Informations invalides ou membre non éligible
+    Controleur --> Vue : Retourner un message de refus
+    Vue --> Agent : Afficher le message de refus
+end
+
+@enduml

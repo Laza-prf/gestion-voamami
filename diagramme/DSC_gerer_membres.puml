@@ -1,0 +1,44 @@
+@startuml DSC_gerer_membres
+title Diagramme de séquence de conception — Gérer les membres
+
+hide footbox
+skinparam shadowing false
+skinparam sequence {
+    ArrowColor #1F4E79
+    LifeLineBorderColor #1F4E79
+    LifeLineBackgroundColor #F4F8FC
+    ParticipantBorderColor #1F4E79
+    ParticipantBackgroundColor #EAF2F8
+    ActorBorderColor #1F4E79
+    ActorBackgroundColor #EAF2F8
+}
+
+actor "Administrateur ou Agent FID" as Acteur
+boundary "Vue\n(Gestion des membres)" as Vue
+control "Contrôleur\n(MembreController)" as Controleur
+entity "Modèle\n(Membre)" as Modele
+database "Base de données" as BD
+
+Acteur -> Vue : Demander la liste des membres
+Vue -> Controleur : lister()
+Controleur -> Modele : findAll()
+Modele -> BD : Rechercher les membres
+BD --> Modele : Liste des membres
+Modele --> Controleur : Retourner la liste
+Controleur --> Vue : Afficher la liste
+
+Acteur -> Vue : Ajouter ou modifier un membre
+Vue -> Controleur : enregistrer(informations)
+Controleur -> Controleur : Vérifier les informations
+alt Informations valides
+    Controleur -> Modele : create() ou update()
+    Modele -> BD : Enregistrer les informations
+    BD --> Modele : Confirmation
+    Modele --> Controleur : Membre enregistré
+    Controleur --> Vue : Confirmer et actualiser la liste
+else Informations invalides ou membre déjà existant
+    Controleur --> Vue : Retourner un message d'erreur
+    Vue --> Acteur : Afficher le message d'erreur
+end
+
+@enduml

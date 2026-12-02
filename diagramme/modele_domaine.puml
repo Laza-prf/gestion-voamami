@@ -1,0 +1,232 @@
+@startuml modele_domaine
+title Modèle de domaine — Gestion VOAMAMI
+
+skinparam monochrome true
+skinparam shadowing false
+skinparam linetype ortho
+skinparam backgroundColor white
+skinparam classAttributeIconSize 0
+skinparam classBackgroundColor white
+skinparam classBorderColor black
+skinparam defaultFontColor black
+left to right direction
+
+package "Gestion des groupes" {
+    class Utilisateur {
+        id
+        nom
+        prenom
+        email
+        role
+        actif
+    }
+
+    class VOAMAMI {
+        id
+        code
+        nom
+        localite
+        dateCreation
+        statut
+    }
+
+    class Membre {
+        id
+        numeroMembre
+        nom
+        prenom
+        telephone
+        roleBureau
+        soldeEpargne
+        actif
+    }
+}
+
+package "Cycles et séances" {
+    class Cycle {
+        id
+        numeroCycle
+        dateDebut
+        dateFinPrevue
+        dateCloture
+        statut
+        montantPartEpargne
+        tauxInteret
+    }
+
+    class Seance {
+        id
+        numeroSeance
+        dateSeance
+        statut
+        observation
+    }
+
+    class Presence {
+        id
+        statut
+        observation
+    }
+
+    class SoldeEpargneSeance {
+        id
+        partsCumulees
+        epargneSeance
+        soldeEpargne
+        dateEnregistrement
+    }
+}
+
+package "Opérations financières" {
+    class Epargne {
+        id
+        nombreParts
+        montantPart
+        montantTotal
+        dateEpargne
+    }
+
+    class AGR {
+        id
+        libelle
+        description
+        actif
+    }
+
+    class Credit {
+        id
+        dateCredit
+        montantCapital
+        tauxInteret
+        montantInteret
+        montantTotal
+        dateEcheance
+        statut
+    }
+
+    class Remboursement {
+        id
+        dateRemboursement
+        montantPrincipal
+        montantInteret
+        montant
+    }
+
+    class Penalite {
+        id
+        typePenalite
+        montant
+        datePenalite
+        statut
+    }
+
+    class MouvementCaisse {
+        id
+        typeMouvement
+        montant
+        sens
+        dateMouvement
+    }
+}
+
+package "Clôture et rapports" {
+    class PartageBenefices {
+        id
+        capitalMembre
+        partInterets
+        partPenalites
+        montantTotalPartage
+        datePartage
+    }
+
+    class Rapport {
+        id
+        typeRapport
+        titre
+        contenu
+        dateGeneration
+    }
+
+    class Historique {
+        id
+        action
+        tableConcernee
+        enregistrementId
+        dateAction
+    }
+}
+
+package "Caisse sociale" {
+    class CaisseSociale {
+        id
+        statut
+    }
+
+    class CotisationSociale {
+        id
+        moisConcerne
+        montant
+        datePaiement
+    }
+
+    class AideSociale {
+        id
+        typeAide
+        motif
+        montantDemande
+        montantAccorde
+        statut
+    }
+
+    class MouvementCaisseSociale {
+        id
+        typeMouvement
+        montant
+        dateMouvement
+    }
+}
+
+Utilisateur "0..1" -- "0..*" VOAMAMI
+VOAMAMI "1" -- "0..*" Membre
+VOAMAMI "1" -- "0..*" Cycle
+Membre "0..*" -- "0..1" Cycle : cycle actif
+
+Cycle "1" -- "0..*" Seance
+Seance "1" -- "0..*" Presence
+Membre "1" -- "0..*" Presence
+Seance "1" -- "0..*" SoldeEpargneSeance
+Membre "1" -- "0..*" SoldeEpargneSeance
+
+Seance "1" -- "0..*" Epargne
+Membre "1" -- "0..*" Epargne
+Seance "1" -- "0..*" Credit
+Membre "1" -- "0..*" Credit
+AGR "0..1" -- "0..*" Credit
+
+Credit "1" -- "0..*" Remboursement
+Seance "1" -- "0..*" Remboursement
+Seance "1" -- "0..*" Penalite
+Membre "1" -- "0..*" Penalite
+
+Cycle "1" -- "0..*" MouvementCaisse
+Seance "1" -- "0..*" MouvementCaisse
+
+Cycle "1" -- "0..*" PartageBenefices
+Membre "1" -- "0..*" PartageBenefices
+Cycle "1" -- "0..*" Rapport
+Seance "0..1" -- "0..*" Rapport
+Utilisateur "0..1" -- "0..*" Historique
+
+VOAMAMI "1" -- "0..*" CaisseSociale
+CaisseSociale "1" -- "0..*" CotisationSociale
+Membre "1" -- "0..*" CotisationSociale
+CaisseSociale "1" -- "0..*" AideSociale
+Membre "1" -- "0..*" AideSociale
+VOAMAMI "1" -- "0..*" MouvementCaisseSociale
+
+note bottom of CaisseSociale
+Entités déduites des modèles applicatifs
+de la caisse sociale.
+end note
+
+@enduml

@@ -1,0 +1,78 @@
+@startuml paquetage
+title Diagramme de paquetage — Gestion VOAMAMI
+
+skinparam monochrome true
+skinparam shadowing false
+skinparam packageStyle rectangle
+skinparam backgroundColor white
+skinparam defaultFontColor black
+skinparam packageBackgroundColor white
+skinparam packageBorderColor black
+
+package "Frontend — Vue.js" {
+    package "Application" {
+        package "router" as FrontRouter
+        package "views" as FrontViews
+        package "components" as FrontComponents
+        package "stores" as FrontStores
+        package "services" as FrontServices
+    }
+    package "offline" as FrontOffline
+    package "Dépendances frontend" as FrontDeps {
+        package "Vue.js / Vue Router" as VuePackages
+        package "Pinia" as PiniaPackage
+        package "Axios" as AxiosPackage
+        package "Dexie" as DexiePackage
+    }
+}
+
+package "Backend — Node.js / Express" {
+    package "routes" as BackRoutes
+    package "controllers" as BackControllers
+    package "models" as BackModels
+    package "middlewares" as BackMiddlewares
+    package "services" as BackServices
+    package "utils" as BackUtils
+    package "config" as BackConfig
+    package "Dépendances backend" as BackDeps {
+        package "Express" as ExpressPackage
+        package "pg" as PgPackage
+        package "jsonwebtoken / bcryptjs" as AuthPackages
+        package "Nodemailer" as MailPackage
+    }
+}
+
+database "PostgreSQL" as PostgreSQL
+database "IndexedDB" as IndexedDB
+cloud "Service SMTP" as SMTP
+
+FrontRouter ..> FrontViews
+FrontViews ..> FrontComponents
+FrontViews ..> FrontStores
+FrontViews ..> FrontServices
+FrontStores ..> FrontServices
+FrontServices ..> FrontOffline
+FrontOffline ..> AxiosPackage
+FrontOffline ..> DexiePackage
+FrontOffline ..> IndexedDB
+FrontRouter ..> VuePackages
+FrontViews ..> VuePackages
+FrontStores ..> PiniaPackage
+
+BackRoutes ..> BackControllers
+BackRoutes ..> BackMiddlewares
+BackControllers ..> BackModels
+BackControllers ..> BackServices
+BackModels ..> BackConfig
+BackModels ..> BackUtils
+BackConfig ..> PgPackage
+BackModels ..> PostgreSQL
+BackControllers ..> ExpressPackage
+BackRoutes ..> ExpressPackage
+BackMiddlewares ..> AuthPackages
+BackServices ..> MailPackage
+BackServices ..> SMTP
+
+FrontServices ..> BackRoutes : API REST (/api)
+
+@enduml

@@ -1,0 +1,52 @@
+@startuml deploiement
+title Diagramme de déploiement — Gestion VOAMAMI
+
+skinparam monochrome true
+skinparam shadowing false
+skinparam componentStyle rectangle
+skinparam backgroundColor white
+skinparam defaultFontColor black
+skinparam nodeBackgroundColor white
+skinparam artifactBackgroundColor white
+skinparam cloudBackgroundColor white
+skinparam databaseBackgroundColor white
+
+node "Poste utilisateur" {
+    artifact "Navigateur Web" as Navigateur
+    node "Application côté client" {
+        artifact "Application Vue.js\n(Vue Router, Pinia)" as SPA
+        artifact "Service Worker\n(PWA)" as SW
+        database "IndexedDB\n(cache et opérations en attente)" as IDB
+    }
+}
+
+cloud "Hébergement web\n(Vercel ou équivalent)" as HebergementWeb
+
+node "Serveur applicatif" {
+    artifact "API REST\nNode.js / Express" as API
+    artifact "Modules métier\nRoutes, contrôleurs et modèles" as Modules
+}
+
+database "Serveur de données\nPostgreSQL" as PostgreSQL
+cloud "Service SMTP\n(envoi des courriels)" as SMTP
+
+Navigateur --> HebergementWeb : HTTPS\nchargement de l'application
+HebergementWeb --> SPA : fichiers statiques
+Navigateur --> SPA : exécution
+SPA <--> SW : mise en cache et mode PWA
+SPA <--> IDB : données hors ligne
+SPA --> API : HTTPS / API REST
+API --> Modules : traitement des requêtes
+Modules --> PostgreSQL : connexion PostgreSQL
+Modules --> SMTP : SMTP\n(réinitialisation du mot de passe)
+
+note bottom of HebergementWeb
+Le projet contient une configuration Vercel
+pour l'hébergement de l'application frontend.
+end note
+
+note bottom of IDB
+Les opérations hors ligne sont conservées
+localement puis synchronisées au retour du réseau.
+end note
+@enduml

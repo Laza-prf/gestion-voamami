@@ -1,0 +1,210 @@
+@startuml classes_conception_global
+title Diagramme de classes de conception global — Gestion VOAMAMI
+
+skinparam monochrome true
+skinparam shadowing false
+skinparam linetype ortho
+skinparam backgroundColor white
+skinparam classAttributeIconSize 0
+skinparam classBackgroundColor white
+skinparam classBorderColor black
+skinparam defaultFontColor black
+
+package "Présentation — Vue" {
+    class VueConnexion <<boundary>> {
+        +soumettreIdentifiants()
+    }
+    class VueGestionGroupes <<boundary>> {
+        +afficherListe()
+        +enregistrerGroupe()
+    }
+    class VueGestionMembres <<boundary>> {
+        +afficherListe()
+        +enregistrerMembre()
+    }
+    class AssistantSeance <<boundary>> {
+        +afficherOperations()
+        +cloturerSeance()
+    }
+    class VueOperationsFinancieres <<boundary>> {
+        +enregistrerEpargne()
+        +accorderCredit()
+        +enregistrerRemboursement()
+    }
+    class VueCyclesEtRapports <<boundary>> {
+        +cloturerCycle()
+        +consulterRapports()
+    }
+    class VueCaisseSociale <<boundary>> {
+        +enregistrerCotisation()
+        +demanderAide()
+        +consulterMouvements()
+    }
+    class StoreAuthentification <<store>> {
+        +login(email, motDePasse)
+        +logout()
+    }
+    class ClientAPI <<service>> {
+        +envoyerRequete()
+    }
+}
+
+package "Contrôle — API Express" {
+    class AuthController <<controller>> {
+        +login()
+        +logout()
+        +getProfile()
+    }
+    class VoamamiController <<controller>> {
+        +create()
+        +findAll()
+        +update()
+        +delete()
+    }
+    class MembreController <<controller>> {
+        +create()
+        +findAll()
+        +update()
+        +delete()
+    }
+    class SeanceController <<controller>> {
+        +create()
+        +findAll()
+        +close()
+    }
+    class EpargneController <<controller>> {
+        +create()
+        +findAll()
+    }
+    class CreditController <<controller>> {
+        +create()
+        +findAll()
+    }
+    class RemboursementController <<controller>> {
+        +create()
+        +findAll()
+    }
+    class CycleController <<controller>> {
+        +create()
+        +findAll()
+        +cloturer()
+    }
+    class RapportController <<controller>> {
+        +findAll()
+        +findById()
+    }
+    class CaisseSocialeController <<controller>> {
+        +findAll()
+        +createCotisation()
+        +createAide()
+        +payerAide()
+    }
+}
+
+package "Accès aux données — Modèles" {
+    class UtilisateurModel <<model>> {
+        +findByEmail()
+        +findById()
+        +create()
+    }
+    class VoamamiModel <<model>> {
+        +findAll()
+        +findById()
+        +create()
+        +update()
+    }
+    class MembreModel <<model>> {
+        +findAll()
+        +findById()
+        +create()
+        +update()
+    }
+    class SeanceModel <<model>> {
+        +findAll()
+        +findById()
+        +create()
+        +close()
+    }
+    class EpargneModel <<model>> {
+        +findAll()
+        +create()
+    }
+    class CreditModel <<model>> {
+        +findAll()
+        +create()
+    }
+    class RemboursementModel <<model>> {
+        +findAll()
+        +create()
+    }
+    class CycleModel <<model>> {
+        +findAll()
+        +findById()
+        +create()
+        +cloturer()
+    }
+    class RapportModel <<model>> {
+        +findAll()
+        +findById()
+        +create()
+    }
+    class CaisseSocialeModel <<model>> {
+        +findAll()
+        +cotisations()
+        +createCotisation()
+        +createAide()
+        +payerAide()
+    }
+    class ConnexionBD <<database>> {
+        +query(sql, parametres)
+        +getConnection()
+    }
+}
+
+VueConnexion --> StoreAuthentification
+StoreAuthentification --> ClientAPI
+VueGestionGroupes --> ClientAPI
+VueGestionMembres --> ClientAPI
+AssistantSeance --> ClientAPI
+VueOperationsFinancieres --> ClientAPI
+VueCyclesEtRapports --> ClientAPI
+VueCaisseSociale --> ClientAPI
+
+ClientAPI ..> AuthController : requêtes HTTP
+ClientAPI ..> VoamamiController
+ClientAPI ..> MembreController
+ClientAPI ..> SeanceController
+ClientAPI ..> EpargneController
+ClientAPI ..> CreditController
+ClientAPI ..> RemboursementController
+ClientAPI ..> CycleController
+ClientAPI ..> RapportController
+ClientAPI ..> CaisseSocialeController
+
+AuthController ..> UtilisateurModel
+VoamamiController ..> VoamamiModel
+MembreController ..> MembreModel
+SeanceController ..> SeanceModel
+EpargneController ..> EpargneModel
+CreditController ..> CreditModel
+RemboursementController ..> RemboursementModel
+CycleController ..> CycleModel
+RapportController ..> RapportModel
+CaisseSocialeController ..> CaisseSocialeModel
+
+UtilisateurModel ..> ConnexionBD
+VoamamiModel ..> ConnexionBD
+MembreModel ..> ConnexionBD
+SeanceModel ..> ConnexionBD
+EpargneModel ..> ConnexionBD
+CreditModel ..> ConnexionBD
+RemboursementModel ..> ConnexionBD
+CycleModel ..> ConnexionBD
+RapportModel ..> ConnexionBD
+CaisseSocialeModel ..> ConnexionBD
+
+note bottom of ClientAPI
+Les routes Express reçoivent les requêtes /api
+et les transmettent au contrôleur correspondant.
+end note
+@enduml

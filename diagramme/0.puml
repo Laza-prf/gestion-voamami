@@ -1,0 +1,61 @@
+@startuml
+' ============================================================
+' Diagramme de séquence système
+' Cas d'utilisation : S'authentifier
+' Application : e-VOAMAMI
+' ============================================================
+
+hide footbox
+skinparam shadowing false
+skinparam dpi 150
+skinparam sequence {
+    ArrowColor #1F4E79
+    LifeLineBorderColor #1F4E79
+    LifeLineBackgroundColor #F4F8FC
+    ParticipantBorderColor #1F4E79
+    ParticipantBackgroundColor #EAF2F8
+    ActorBorderColor #1F4E79
+    ActorBackgroundColor #EAF2F8
+    GroupBorderColor #7F8C8D
+    GroupBackgroundColor #F8F9F9
+    MessageAlign center
+    BoxPadding 10
+}
+
+actor "Utilisateur\n(Administrateur ou Agent FID)" as U
+participant "Système e-VOAMAMI" as S
+
+== Accès au système ==
+
+U -> S : Demander la page de connexion()
+S --> U : Afficher le formulaire de connexion
+
+== Authentification ==
+
+U -> S : Saisir l'adresse e-mail\net le mot de passe
+U -> S : Valider les informations()
+
+alt Informations complètes et correctes
+    S --> U : Authentifier l'utilisateur
+    S --> U : Retourner le profil et le rôle
+    S --> U : Afficher le tableau de bord adapté
+else Informations incorrectes
+    S --> U : Refuser l'accès
+    S --> U : Afficher un message d'erreur
+end
+
+== Cas alternatif ==
+
+opt L'utilisateur sélectionne « Mot de passe oublié »
+    U -> S : Demander la réinitialisation du mot de passe()
+    S --> U : Afficher le formulaire de récupération
+end
+
+note right of S
+Le système vérifie l'existence du compte,
+le statut actif et la validité du mot de passe.
+Les traitements internes ne sont pas détaillés
+à ce niveau d'analyse.
+end note
+
+@enduml

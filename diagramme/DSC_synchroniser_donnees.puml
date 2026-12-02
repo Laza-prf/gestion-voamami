@@ -1,0 +1,48 @@
+@startuml DSC_synchroniser_donnees
+title Diagramme de séquence de conception — Synchroniser les données
+
+hide footbox
+skinparam shadowing false
+skinparam sequence {
+    ArrowColor #1F4E79
+    LifeLineBorderColor #1F4E79
+    LifeLineBackgroundColor #F4F8FC
+    ParticipantBorderColor #1F4E79
+    ParticipantBackgroundColor #EAF2F8
+    ActorBorderColor #1F4E79
+    ActorBackgroundColor #EAF2F8
+}
+
+actor "Agent FID" as Agent
+boundary "Vue\n(État de synchronisation)" as Vue
+control "Contrôleur\n(Synchronisation)" as Controleur
+entity "Modèle local\n(IndexedDB)" as ModeleLocal
+control "Contrôleur serveur" as ControleurServeur
+entity "Modèle serveur" as ModeleServeur
+database "Base de données" as BD
+
+Agent -> Vue : Demander la synchronisation
+Vue -> Controleur : synchroniser()
+Controleur -> ModeleLocal : obtenirOperationsEnAttente()
+ModeleLocal --> Controleur : Opérations locales
+Controleur -> Controleur : Vérifier la connexion
+
+alt Connexion disponible
+    loop Pour chaque opération en attente
+        Controleur -> ControleurServeur : Envoyer l'opération
+        ControleurServeur -> ModeleServeur : enregistrer(operation)
+        ModeleServeur -> BD : Enregistrer les données
+        BD --> ModeleServeur : Confirmation
+        ModeleServeur --> ControleurServeur : Résultat
+        ControleurServeur --> Controleur : Confirmer le résultat
+        Controleur -> ModeleLocal : Mettre à jour l'opération
+    end
+    Controleur --> Vue : Synchronisation terminée
+    Vue --> Agent : Afficher la confirmation
+else Connexion indisponible
+    Controleur -> ModeleLocal : Conserver les opérations en attente
+    Controleur --> Vue : Signaler l'indisponibilité
+    Vue --> Agent : Afficher un message d'échec
+end
+
+@enduml

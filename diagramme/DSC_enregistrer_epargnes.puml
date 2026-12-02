@@ -1,0 +1,40 @@
+@startuml DSC_enregistrer_epargnes
+title Diagramme de séquence de conception — Enregistrer les épargnes
+
+hide footbox
+skinparam shadowing false
+skinparam sequence {
+    ArrowColor #1F4E79
+    LifeLineBorderColor #1F4E79
+    LifeLineBackgroundColor #F4F8FC
+    ParticipantBorderColor #1F4E79
+    ParticipantBackgroundColor #EAF2F8
+    ActorBorderColor #1F4E79
+    ActorBackgroundColor #EAF2F8
+}
+
+actor "Agent FID" as Agent
+boundary "Vue\n(Enregistrement des épargnes)" as Vue
+control "Contrôleur\n(EpargneController)" as Controleur
+entity "Modèle\n(Epargne)" as Modele
+database "Base de données" as BD
+
+Agent -> Vue : Sélectionner la séance et le membre
+Vue --> Agent : Afficher le formulaire d'épargne
+Agent -> Vue : Saisir le montant et valider
+Vue -> Controleur : enregistrer(epargne)
+Controleur -> Controleur : Vérifier le montant\net l'état de la séance
+
+alt Montant valide et séance ouverte
+    Controleur -> Modele : create(epargne)
+    Modele -> BD : Enregistrer l'épargne
+    BD --> Modele : Épargne enregistrée
+    Modele --> Controleur : Confirmer l'enregistrement
+    Controleur --> Vue : Actualiser le total épargné
+    Vue --> Agent : Afficher la confirmation
+else Montant invalide ou séance clôturée
+    Controleur --> Vue : Retourner un message d'erreur
+    Vue --> Agent : Afficher le message d'erreur
+end
+
+@enduml

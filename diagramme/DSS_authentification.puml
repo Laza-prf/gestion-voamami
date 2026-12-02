@@ -1,0 +1,32 @@
+
+@startuml
+title Diagramme de séquence système — S'authentifier
+
+skinparam monochrome true
+skinparam shadowing false
+skinparam sequence {
+    ArrowColor black
+    LifeLineBorderColor black
+    LifeLineBackgroundColor white
+    ParticipantBorderColor black
+    ParticipantBackgroundColor white
+    ActorBorderColor black
+    ActorBackgroundColor white
+}
+
+actor Utilisateur
+participant "Système e-VOAMAMI" as Systeme
+
+Utilisateur -> Systeme : Saisir email et mot de passe
+activate Systeme
+
+Systeme -> Systeme : Vérifier les informations d'authentification
+
+alt Informations correctes et compte actif
+    Systeme --> Utilisateur : Afficher le tableau de bord
+else Informations incorrectes ou compte inactif
+    Systeme --> Utilisateur : Afficher un message d'erreur
+end
+
+deactivate Systeme
+@enduml
