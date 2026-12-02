@@ -108,7 +108,17 @@ async function getSeanceReportData(seanceId, user) {
 
             (SELECT COALESCE(SUM(mc.montant), 0)
              FROM mouvements_caisse mc
-             WHERE mc.seance_id = s.id AND mc.sens = 'SORTIE') AS total_sorties
+             WHERE mc.seance_id = s.id AND mc.sens = 'SORTIE') AS total_sorties,
+
+            (SELECT COALESCE(SUM(
+                CASE WHEN mc.sens = 'ENTREE' THEN mc.montant ELSE -mc.montant END
+             ), 0)
+             FROM mouvements_caisse mc
+             INNER JOIN seances mouvement_seance
+                 ON mouvement_seance.id = mc.seance_id
+             WHERE mc.cycle_id = c.id
+               AND mouvement_seance.numero_seance <= s.numero_seance
+            ) AS solde_caisse_apres_seance
 
         FROM seances s
         INNER JOIN cycles c ON c.id = s.cycle_id
@@ -204,9 +214,6 @@ async function getDetailedSeanceReport(seanceId, user) {
                 )
             ]);
 
-    report.solde =
-        Number(report.total_entrees || 0) -
-        Number(report.total_sorties || 0);
     report.presences = presences[0];
     report.epargnes = epargnes[0];
     report.credits = credits[0];

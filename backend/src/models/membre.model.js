@@ -228,6 +228,7 @@ class Membre {
                 m.role_bureau,
                 m.cycle_actif_id,
                 m.solde_epargne,
+                COALESCE(cotisations.total_cotisations_sociales, 0) AS total_cotisations_sociales,
                 m.actif,
                 m.created_at,
                 m.updated_at,
@@ -245,6 +246,12 @@ class Membre {
 
             LEFT JOIN cycles c
                 ON c.id = m.cycle_actif_id
+            LEFT JOIN (
+                SELECT membre_id, SUM(montant) AS total_cotisations_sociales
+                FROM cotisations_sociales
+                GROUP BY membre_id
+            ) cotisations
+                ON cotisations.membre_id = m.id
 
         `;
 

@@ -70,6 +70,64 @@
                 class="form-card"
                 @submit.prevent="submit"
             >
+                <template v-if="isAssistant && !isEditing">
+                    <p class="hint">
+                        Saisissez le mois concerné et le montant pour chaque membre présent.
+                        Les lignes sans montant seront ignorées.
+                    </p>
+                    <div v-if="cotisationRows.length" class="cotisations-table-wrap">
+                        <table class="cotisations-table">
+                            <thead>
+                                <tr>
+                                    <th>N°</th>
+                                    <th>Membre</th>
+                                    <th>Mois concerné</th>
+                                    <th>Montant (Ar)</th>
+                                    <th>Déjà saisi</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr v-for="row in cotisationRows" :key="row.membre.id">
+                                    <td>{{ row.membre.numero_membre || "—" }}</td>
+                                    <td><strong>{{ row.membre.nom }} {{ row.membre.prenom || "" }}</strong></td>
+                                    <td>
+                                        <input
+                                            v-model="row.mois_concerne"
+                                            type="month"
+                                            :disabled="saving"
+                                            :aria-label="`Mois concerné pour ${row.membre.nom} ${row.membre.prenom || ''}`"
+                                        />
+                                    </td>
+                                    <td>
+                                        <input
+                                            v-model.number="row.montant"
+                                            type="number"
+                                            min="0"
+                                            step="1"
+                                            :disabled="saving"
+                                            :aria-label="`Montant de cotisation pour ${row.membre.nom} ${row.membre.prenom || ''}`"
+                                        />
+                                    </td>
+                                    <td>
+                                        <span v-if="row.alreadySavedCount">
+                                            {{ formatMoney(row.alreadySavedTotal) }}
+                                            ({{ row.alreadySavedCount }})
+                                        </span>
+                                        <span v-else>—</span>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <p v-else class="warning-box">
+                        Aucun membre présent éligible pour cette séance.
+                    </p>
+                    <p class="hint">
+                        {{ selectedCotisationCount }} cotisation(s) à enregistrer.
+                        Les paiements déjà saisis pendant cette séance sont indiqués dans la dernière colonne.
+                    </p>
+                </template>
+                <template v-else>
                 <label>
                     Membre
                     <select
@@ -130,13 +188,14 @@
                         placeholder="Observation sur le versement…"
                     ></textarea>
                 </label>
+                </template>
 
                 <p v-if="formError" class="error-box" role="alert">
                     {{ formError }}
                 </p>
 
                 <p
-                    v-if="!membres.length"
+                    v-if="!membres.length && !isAssistant"
                     class="warning-box"
                 >
                     Aucun membre actif n’est disponible pour cette séance.
@@ -157,7 +216,7 @@
                         class="button primary"
                         :disabled="saving || membres.length === 0"
                     >
-                        {{ saving ? "Enregistrement…" : "Enregistrer" }}
+                        {{ saving ? "Enregistrement…" : isAssistant && !isEditing ? "Enregistrer toutes les cotisations" : isEditing ? "Enregistrer les modifications" : "Enregistrer" }}
                     </button>
                 </div>
             </form>
@@ -177,6 +236,8 @@ import { useToast } from "../../composables/useToast.js";
 import seanceService from "../../service/seance.service.js";
 import membreService from "../../service/membre.service.js";
 import caisseSocialeService from "../../service/caisse-sociale.service.js";
+import presenceService from "../../service/presence.service.js";
+import { excludedMemberIdsFromPresence } from "../../utils/presence.js";
 
 const route = useRoute();
 const router = useRouter();
@@ -184,6 +245,7 @@ const toast = useToast();
 
 const seance = ref(null);
 const membres = ref([]);
+const cotisationRows = ref([]);
 const loading = ref(true);
 const saving = ref(false);
 const error = ref("");
@@ -217,6 +279,12 @@ const seanceId = computed(() => {
 });
 const isEditing = computed(() =>
     Number.isInteger(Number(route.query.edit_id)) && Number(route.query.edit_id) > 0
+);
+const isAssistant = computed(() =>
+    route.query.assistant === "1" && !isEditing.value
+);
+const selectedCotisationCount = computed(() =>
+    cotisationRows.value.filter((row) => Number(row.montant) > 0).length
 );
 
 const backUrl = computed(() =>
@@ -316,6 +384,14 @@ function formatDate(value) {
         return "Date non renseignée";
     }
 
+    function formatMoney(value) {
+        return new Intl.NumberFormat("fr-FR", {
+            style: "currency",
+            currency: "MGA",
+            minimumFractionDigits: 0
+        }).format(Number(value || 0));
+    }
+
     const date = new Date(value);
 
     if (Number.isNaN(date.getTime())) {
@@ -409,13 +485,54 @@ async function loadContext() {
             "rows"
         ]);
 
+        const presenceResponse = isAssistant.value
+            ? await presenceService.getAll({ seance_id: seanceId.value })
+            : null;
+        const excludedMemberIds = isAssistant.value
+            ? excludedMemberIdsFromPresence(presenceResponse)
+            : new Set();
         membres.value = rows.filter((membre) => {
             const sameVoamami =
                 Number(membre.voamami_id) ===
                 Number(loadedSeance.voamami_id);
 
-            return sameVoamami && isActiveMember(membre);
+            return sameVoamami &&
+                isActiveMember(membre) &&
+                (!isAssistant.value ||
+                    (
+                        Number(membre.cycle_actif_id) === Number(loadedSeance.cycle_id) &&
+                        !excludedMemberIds.has(Number(membre.id))
+                    ));
         });
+
+        if (isAssistant.value) {
+            const cotisationsResponse =
+                await caisseSocialeService.getCotisationsBySeance(seanceId.value);
+            const savedCotisations = extractRows(cotisationsResponse);
+            const existingByMember = new Map();
+            for (const cotisation of savedCotisations) {
+                const membreId = Number(cotisation.membre_id);
+                const current = existingByMember.get(membreId) || {
+                    count: 0,
+                    total: 0
+                };
+                current.count += 1;
+                current.total += Number(cotisation.montant || 0);
+                existingByMember.set(membreId, current);
+            }
+            cotisationRows.value = [...membres.value]
+                .sort((a, b) => Number(a.numero_membre) - Number(b.numero_membre))
+                .map((membre) => {
+                    const existing = existingByMember.get(Number(membre.id));
+                    return {
+                        membre,
+                        mois_concerne: currentMonth,
+                        montant: 0,
+                        alreadySavedCount: existing?.count || 0,
+                        alreadySavedTotal: existing?.total || 0
+                    };
+                });
+        }
 
         if (isEditing.value) {
             const cotisationsResponse =
@@ -470,6 +587,22 @@ function validateForm() {
         return "Cette séance est clôturée.";
     }
 
+    if (isAssistant.value) {
+        const invalidRow = cotisationRows.value.find((row) => {
+            const amount = Number(row.montant || 0);
+            return !Number.isInteger(amount) ||
+                amount < 0 ||
+                (amount > 0 && !/^\d{4}-(0[1-9]|1[0-2])$/.test(row.mois_concerne));
+        });
+        if (invalidRow) {
+            return `Vérifiez le mois et le montant de la cotisation du membre n° ${invalidRow.membre.numero_membre}.`;
+        }
+        if (!selectedCotisationCount.value) {
+            return "Saisissez au moins un montant de cotisation.";
+        }
+        return "";
+    }
+
     if (!form.membre_id) {
         return "Veuillez sélectionner un membre.";
     }
@@ -513,6 +646,35 @@ async function submit() {
 
     saving.value = true;
 
+    if (isAssistant.value) {
+        const entries = cotisationRows.value
+            .filter((row) => Number(row.montant) > 0)
+            .map((row) => ({
+                membre_id: Number(row.membre.id),
+                mois_concerne: row.mois_concerne,
+                montant: Number(row.montant)
+            }));
+        try {
+            const response = await caisseSocialeService.createManyCotisationsForSeance(
+                seanceId.value,
+                { entries }
+            );
+            toast.success(
+                response.data?.message ||
+                `${entries.length} cotisation(s) sociale(s) enregistrée(s).`
+            );
+            await router.push(`/seances/${seanceId.value}/operations?etape=3`);
+        } catch (err) {
+            formError.value = getServerMessage(
+                err,
+                "Erreur lors de l’enregistrement groupé des cotisations."
+            );
+        } finally {
+            saving.value = false;
+        }
+        return;
+    }
+
     const payload = {
         seance_id: seanceId.value,
         membre_id: Number(form.membre_id),
@@ -533,14 +695,15 @@ async function submit() {
 
 
     try {
+        let response;
         if (isEditing.value) {
-            await caisseSocialeService.updateCotisationForSeance(
+            response = await caisseSocialeService.updateCotisationForSeance(
                 seanceId.value,
                 route.query.edit_id,
                 payload
             );
         } else {
-            await caisseSocialeService.createCotisationForSeance(
+            response = await caisseSocialeService.createCotisationForSeance(
                 seanceId.value,
                 payload
             );
@@ -724,6 +887,35 @@ textarea {
     font-size: 0.9rem;
 }
 
+.cotisations-table-wrap {
+    overflow-x: auto;
+    border: 1px solid #e2e8f0;
+    border-radius: 0.55rem;
+}
+
+.cotisations-table {
+    width: 100%;
+    border-collapse: collapse;
+    background: #fff;
+}
+
+.cotisations-table th,
+.cotisations-table td {
+    padding: 0.65rem 0.75rem;
+    border-bottom: 1px solid #e2e8f0;
+    text-align: left;
+}
+
+.cotisations-table th {
+    background: #f8fafc;
+    color: #475569;
+    font-size: 0.8rem;
+    white-space: nowrap;
+}
+
+.cotisations-table tr:last-child td { border-bottom: 0; }
+.cotisations-table input { min-width: 9rem; }
+
 .form-actions {
     display: flex;
     justify-content: flex-end;
@@ -779,6 +971,11 @@ textarea {
 
     .form-actions .button {
         width: 100%;
+    }
+
+    .cotisations-table th,
+    .cotisations-table td {
+        padding: 0.55rem;
     }
 }
 </style>

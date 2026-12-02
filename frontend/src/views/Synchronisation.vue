@@ -7,32 +7,49 @@
                     Gérez les opérations enregistrées hors ligne sur cet appareil.
                 </p>
             </div>
-            <button
-                type="button"
-                class="sync-button"
-                :disabled="!canSynchronize"
-                @click="synchronizeNow"
-            >
-                <svg
-                    width="18"
-                    height="18"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="2"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    aria-hidden="true"
+            <div class="header-actions">
+                <button
+                    type="button"
+                    class="prepare-button"
+                    :disabled="!canPrepareOffline"
+                    @click="prepareOffline"
                 >
-                    <path d="M20 7v5h-5"/>
-                    <path d="M4 17v-5h5"/>
-                    <path d="M5.6 9a7 7 0 0 1 11.6-2L20 12"/>
-                    <path d="M18.4 15a7 7 0 0 1-11.6 2L4 12"/>
-                </svg>
-                {{ isSyncing ? "Synchronisation…" : "Synchroniser maintenant" }}
-            </button>
+                    {{ preparing ? "Préparation…" : "Préparer hors ligne" }}
+                </button>
+                <button
+                    type="button"
+                    class="sync-button"
+                    :disabled="!canSynchronize"
+                    @click="synchronizeNow"
+                >
+                    <svg
+                        width="18"
+                        height="18"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        aria-hidden="true"
+                    >
+                        <path d="M20 7v5h-5"/>
+                        <path d="M4 17v-5h5"/>
+                        <path d="M5.6 9a7 7 0 0 1 11.6-2L20 12"/>
+                        <path d="M18.4 15a7 7 0 0 1-11.6 2L4 12"/>
+                    </svg>
+                    {{ isSyncing ? "Synchronisation…" : "Synchroniser maintenant" }}
+                </button>
+            </div>
         </header>
 
+        <div
+            v-if="preparationMessage"
+            :class="['notice', preparationFailed ? 'notice-error' : '']"
+            role="status"
+        >
+            {{ preparationMessage }}
+        </div>
         <div v-if="queueError" class="notice notice-error" role="alert">
             {{ queueError }}
             <button type="button" class="retry-button" @click="refreshQueue">
@@ -109,6 +126,8 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useAuthStore } from "../stores/auth.store.js";
 import { getOfflineOwnerId, offlineDb } from "../offline/offline-db.js";
+import { prepareOfflineData } from "../offline/offline-api.js";
+import api from "../service/api.js";
 
 const auth = useAuthStore();
 const online = ref(navigator.onLine);
@@ -116,6 +135,9 @@ const operations = ref([]);
 const loading = ref(true);
 const syncing = ref(false);
 const queueError = ref("");
+const preparing = ref(false);
+const preparationMessage = ref("");
+const preparationFailed = ref(false);
 
 const blockedCount = computed(() =>
     operations.value.filter((operation) => operation.status === "blocked").length
@@ -141,6 +163,13 @@ const canSynchronize = computed(() =>
     !isSyncing.value
 );
 
+const canPrepareOffline = computed(() =>
+    online.value &&
+    Boolean(auth.token) &&
+    !auth.offlineOnly &&
+    !preparing.value
+);
+
 async function refreshQueue() {
     try {
         const ownerId = getOfflineOwnerId();
@@ -161,6 +190,34 @@ async function refreshQueue() {
 function synchronizeNow() {
     if (canSynchronize.value) {
         window.dispatchEvent(new Event("voamami-request-sync"));
+    }
+}
+
+async function prepareOffline() {
+    if (!canPrepareOffline.value) return;
+
+    preparing.value = true;
+    preparationMessage.value = "";
+    preparationFailed.value = false;
+    try {
+        const result = await prepareOfflineData(api);
+        if (result.failures.length) {
+            preparationFailed.value = true;
+            const firstFailure = result.failures[0];
+            preparationMessage.value =
+                `${result.cachedCount} chargement(s) réussi(s), ${result.failures.length} échec(s). ` +
+                `${firstFailure.label} : ${firstFailure.message}`;
+        } else {
+            preparationMessage.value =
+                `Données hors ligne prêtes : ${result.sessionCount} séance(s) ouverte(s), ` +
+                `${result.cachedCount} réponse(s) conservée(s) sur cette tablette et ce navigateur.`;
+        }
+    } catch (error) {
+        preparationFailed.value = true;
+        preparationMessage.value =
+            error.message || "Impossible de préparer les données hors ligne.";
+    } finally {
+        preparing.value = false;
     }
 }
 
@@ -251,6 +308,7 @@ onBeforeUnmount(() => {
 }
 
 .page-header { margin-bottom: 1.5rem; }
+.header-actions { display: flex; flex-wrap: wrap; gap: 0.65rem; }
 h1 { margin: 0; color: #0f172a; font-size: 1.5rem; }
 h2 { margin: 0; color: #0f172a; font-size: 1.1rem; }
 .subtitle { margin: 0.35rem 0 0; color: #64748b; }
@@ -273,6 +331,20 @@ h2 { margin: 0; color: #0f172a; font-size: 1.1rem; }
 
 .sync-button:hover:not(:disabled) { background: #1d4ed8; }
 .sync-button:disabled { cursor: not-allowed; opacity: 0.55; }
+
+.prepare-button {
+    min-height: 42px;
+    padding: 0.6rem 1rem;
+    border: 1px solid #2563eb;
+    border-radius: 8px;
+    background: #fff;
+    color: #1d4ed8;
+    font: inherit;
+    font-weight: 650;
+    cursor: pointer;
+}
+.prepare-button:hover:not(:disabled) { background: #eff6ff; }
+.prepare-button:disabled { cursor: not-allowed; opacity: 0.55; }
 
 .notice {
     margin-bottom: 1rem;
@@ -349,7 +421,8 @@ h2 { margin: 0; color: #0f172a; font-size: 1.1rem; }
 
 @media (max-width: 650px) {
     .page-header { align-items: stretch; flex-direction: column; }
-    .sync-button { width: 100%; }
+    .header-actions { flex-direction: column; }
+    .header-actions button { width: 100%; }
     .summary-grid { gap: 0.5rem; }
     .summary-card { padding: 0.75rem; }
     .summary-card span { font-size: 0.75rem; }

@@ -307,7 +307,8 @@ class CaisseSociale {
     static async createCotisationForSeance(
         seanceId,
         data,
-        user
+        user,
+        connection = null
     ) {
         const sessionId = positiveId(
             seanceId,
@@ -341,10 +342,11 @@ class CaisseSociale {
             );
         }
 
-        const client = await promisePool.connect();
+        const ownsConnection = !connection;
+        const client = connection || await promisePool.connect();
 
         try {
-            await client.query("BEGIN");
+            if (ownsConnection) await client.query("BEGIN");
 
             const seanceResult = await client.query(
                 `
@@ -494,18 +496,52 @@ class CaisseSociale {
                 );
             }
 
-            await client.query("COMMIT");
+            if (ownsConnection) await client.query("COMMIT");
             return inserted;
         } catch (error) {
-            try {
-                await client.query("ROLLBACK");
-            } catch (rollbackError) {
-                console.error(
-                    "Erreur rollback cotisation sociale :",
-                    rollbackError
-                );
+            if (ownsConnection) {
+                try {
+                    await client.query("ROLLBACK");
+                } catch (rollbackError) {
+                    console.error(
+                        "Erreur rollback cotisation sociale :",
+                        rollbackError
+                    );
+                }
             }
 
+            throw error;
+        } finally {
+            if (ownsConnection) client.release();
+        }
+    }
+
+    static async createManyCotisationsForSeance(seanceId, entries, user) {
+        const client = await promisePool.connect();
+        let transactionStarted = false;
+        try {
+            await client.query("BEGIN");
+            transactionStarted = true;
+            const saved = [];
+            for (const entry of entries) {
+                saved.push(await CaisseSociale.createCotisationForSeance(
+                    seanceId,
+                    entry,
+                    user,
+                    client
+                ));
+            }
+            await client.query("COMMIT");
+            transactionStarted = false;
+            return saved;
+        } catch (error) {
+            if (transactionStarted) {
+                try {
+                    await client.query("ROLLBACK");
+                } catch (rollbackError) {
+                    console.error("Erreur rollback cotisations groupées :", rollbackError);
+                }
+            }
             throw error;
         } finally {
             client.release();

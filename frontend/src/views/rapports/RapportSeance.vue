@@ -38,7 +38,7 @@
                 <article class="summary-card"><span>Crédits accordés</span><strong>{{ money(report.total_credits) }}</strong></article>
                 <article class="summary-card"><span>Remboursements</span><strong>{{ money(report.total_remboursements) }}</strong></article>
                 <article class="summary-card"><span>Pénalités encaissées</span><strong>{{ money(report.total_penalites) }}</strong></article>
-                <article class="summary-card summary-balance"><span>Solde des mouvements</span><strong>{{ money(report.solde) }}</strong><small>Entrées {{ money(report.total_entrees) }} · Sorties {{ money(report.total_sorties) }}</small></article>
+                <article class="summary-card summary-balance"><span>Solde total de caisse du VOAMAMI après cette séance</span><strong>{{ money(report.solde_caisse_apres_seance) }}</strong><small>Solde cumulé du cycle jusqu’à cette séance</small></article>
             </div>
 
         </template>

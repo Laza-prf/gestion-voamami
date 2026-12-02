@@ -56,6 +56,12 @@
                     <option value="TRESORIER">Trésorier</option>
                     <option value="MEMBRE">Membre</option>
                 </select>
+
+                <select v-model="filterEpargne" class="filter-select" aria-label="Trier par montant d’épargne">
+                    <option value="numero">Ordre des membres</option>
+                    <option value="epargne-desc">Épargne la plus élevée</option>
+                    <option value="epargne-asc">Épargne la moins élevée</option>
+                </select>
             </div>
         </div>
 
@@ -98,6 +104,7 @@
                         <th>Rôle</th>
                         <th>Cycle actif</th>
                         <th class="text-right">Épargne</th>
+                        <th class="text-right">Social</th>
                         <th>Statut</th>
                         <th class="col-actions">Actions</th>
                     </tr>
@@ -141,6 +148,7 @@
                         </td>
 
                         <td>{{ formatMoney(membre.solde_epargne) }}</td>
+                        <td>{{ formatMoney(membre.total_cotisations_sociales) }}</td>
 
                         <td>
                             <span :class="['badge', 'badge-' + (membre.actif ? 'actif' : 'inactif')]">
@@ -240,6 +248,7 @@ const searchQuery = ref("");
 const filterVoamami = ref(null);
 const filterStatut = ref(null);
 const filterRole = ref(null);
+const filterEpargne = ref("numero");
 
 // Pagination
 const currentPage = ref(1);
@@ -272,7 +281,17 @@ const filteredMembres = computed(() => {
         list = list.filter((m) => m.role_bureau === filterRole.value);
     }
 
-    return list.sort((a, b) => Number(a.numero_membre ?? 0) - Number(b.numero_membre ?? 0));
+    return list.sort((a, b) => {
+        if (filterEpargne.value === "epargne-desc") {
+            return Number(b.solde_epargne || 0) - Number(a.solde_epargne || 0) ||
+                Number(a.numero_membre ?? 0) - Number(b.numero_membre ?? 0);
+        }
+        if (filterEpargne.value === "epargne-asc") {
+            return Number(a.solde_epargne || 0) - Number(b.solde_epargne || 0) ||
+                Number(a.numero_membre ?? 0) - Number(b.numero_membre ?? 0);
+        }
+        return Number(a.numero_membre ?? 0) - Number(b.numero_membre ?? 0);
+    });
 });
 
 // Computed: pagination
@@ -295,7 +314,7 @@ const visiblePages = computed(() => {
 });
 
 // Reset page when filters change
-watch([searchQuery, filterVoamami, filterStatut, filterRole, pageSize], () => {
+watch([searchQuery, filterVoamami, filterStatut, filterRole, filterEpargne, pageSize], () => {
     currentPage.value = 1;
 });
 
@@ -304,6 +323,7 @@ function resetFilters() {
     if (!isAgentFid.value) filterVoamami.value = null;
     filterStatut.value = null;
     filterRole.value = null;
+    filterEpargne.value = "numero";
 }
 
 // Formatters

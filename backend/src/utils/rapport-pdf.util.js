@@ -235,7 +235,7 @@ function generateSeancePdf(res, report) {
         ["Pénalités encaissées", formatMoney(report.total_penalites)],
         ["Total des entrées de caisse", formatMoney(report.total_entrees)],
         ["Total des sorties de caisse", formatMoney(report.total_sorties)],
-        ["Solde des mouvements", formatMoney(report.solde)]
+        ["Solde total de caisse du VOAMAMI après cette séance", formatMoney(report.solde_caisse_apres_seance)]
     ]);
 
     startSectionPage(doc, report, "seance", "Présences");

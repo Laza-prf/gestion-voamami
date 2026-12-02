@@ -248,6 +248,10 @@ exports.getCotisationsBySeance = async (req, res) => {
 };
 
 exports.createCotisationForSeance = async (req, res) => {
+    if (Array.isArray(req.body?.entries)) {
+        return exports.createManyCotisationsForSeance(req, res);
+    }
+
     try {
         console.log(
             "Paramètres reçus pour la cotisation :",
@@ -349,6 +353,76 @@ exports.createCotisationForSeance = async (req, res) => {
             message:
                 error.message ||
                 "Impossible d’enregistrer la cotisation sociale."
+        });
+    }
+};
+
+exports.createManyCotisationsForSeance = async (req, res) => {
+    const seanceId = Number(req.params.seanceId);
+    const entries = req.body?.entries;
+    if (
+        !Number.isInteger(seanceId) ||
+        seanceId <= 0 ||
+        !Array.isArray(entries) ||
+        entries.length === 0
+    ) {
+        return res.status(422).json({
+            success: false,
+            message: "La séance et au moins une cotisation sont obligatoires."
+        });
+    }
+
+    const membreIds = new Set();
+    const payload = [];
+    for (const entry of entries) {
+        const membre_id = Number(entry?.membre_id);
+        const montant = Number(entry?.montant);
+        const mois_concerne = String(entry?.mois_concerne || "").trim();
+        if (!Number.isInteger(membre_id) || membre_id <= 0 || membreIds.has(membre_id)) {
+            return res.status(422).json({
+                success: false,
+                message: "Chaque membre ne peut apparaître qu’une seule fois dans la saisie."
+            });
+        }
+        if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(mois_concerne)) {
+            return res.status(422).json({
+                success: false,
+                message: `Le mois concerné du membre n° ${membre_id} est invalide.`
+            });
+        }
+        if (!Number.isInteger(montant) || montant <= 0) {
+            return res.status(422).json({
+                success: false,
+                message: `Le montant de la cotisation du membre n° ${membre_id} doit être un entier supérieur à zéro.`
+            });
+        }
+        membreIds.add(membre_id);
+        payload.push({
+            membre_id,
+            mois_concerne,
+            montant,
+            observation: typeof entry?.observation === "string"
+                ? entry.observation.trim() || null
+                : null
+        });
+    }
+
+    try {
+        const cotisations = await CaisseSociale.createManyCotisationsForSeance(
+            seanceId,
+            payload,
+            req.user
+        );
+        return res.status(201).json({
+            success: true,
+            message: `${cotisations.length} cotisation(s) sociale(s) enregistrée(s) avec succès.`,
+            data: cotisations
+        });
+    } catch (error) {
+        console.error("Erreur création groupée des cotisations sociales :", error);
+        return res.status(422).json({
+            success: false,
+            message: error.message || "Impossible d’enregistrer les cotisations sociales."
         });
     }
 };
