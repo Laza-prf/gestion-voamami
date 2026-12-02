@@ -1,6 +1,6 @@
 <template>
     <aside
-        v-if="!online || pendingCount > 0"
+        v-if="!online || syncableCount > 0"
         class="offline-status"
         :class="{ 'has-conflict': blockedCount > 0 }"
         role="status"
@@ -50,6 +50,7 @@ const auth = useAuthStore();
 const online = ref(navigator.onLine);
 const pendingCount = ref(0);
 const blockedCount = ref(0);
+const syncableCount = ref(0);
 const syncing = ref(false);
 const lastError = ref("");
 const conflictMessage = ref("");
@@ -60,6 +61,7 @@ async function refresh() {
         if (!ownerId) {
             pendingCount.value = 0;
             blockedCount.value = 0;
+            syncableCount.value = 0;
             conflictMessage.value = "";
             return;
         }
@@ -70,6 +72,7 @@ async function refresh() {
             .toArray();
         pendingCount.value = operations.length;
         blockedCount.value = operations.filter((operation) => operation.status === "blocked").length;
+        syncableCount.value = operations.filter((operation) => operation.status === "pending").length;
         conflictMessage.value =
             operations.find((operation) => operation.status === "blocked")?.lastError || "";
     } catch (error) {
